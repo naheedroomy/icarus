@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icarus/strategy/local_library_view.dart';
+import 'package:icarus/strategy/strategy_models.dart';
 import 'package:icarus/config/platform_policy.dart';
 import 'package:icarus/collab/cloud_library_models.dart';
+import 'package:icarus/collab/collab_models.dart';
 import 'package:icarus/collab/convex_strategy_repository.dart';
 import 'package:icarus/const/folder_icons.dart';
 import 'package:icarus/const/settings.dart';
@@ -11,12 +15,14 @@ import 'package:icarus/l10n/l10n.dart';
 import 'package:icarus/providers/collab/move_to_cloud_provider.dart';
 import 'package:icarus/providers/auth_provider.dart';
 import 'package:icarus/providers/collab/remote_library_provider.dart';
+import 'package:icarus/providers/image_provider.dart';
 import 'package:icarus/providers/library_workspace_provider.dart';
 import 'package:icarus/providers/pinned_items_provider.dart';
 import 'package:icarus/providers/strategy_provider.dart';
 import 'package:icarus/services/app_error_reporter.dart';
 import 'package:icarus/services/cloud_library_action.dart';
 import 'package:icarus/services/cloud_needs_connection.dart';
+import 'package:icarus/services/cloud_work_sent.dart';
 import 'package:icarus/strategy/local_library.dart';
 import 'package:uuid/uuid.dart';
 
@@ -161,6 +167,214 @@ class FolderProvider extends Notifier<String?> {
         .where((entry) => entry.folder.id == id)
         .map((entry) => entry.folder)
         .firstOrNull;
+  }
+
+  Future<CloudLibraryActionResult> duplicateFolder(
+    String folderID, {
+    LibraryWorkspace? workspace,
+  }) async {
+    final targetWorkspace = workspace ?? _currentWorkspace;
+    if (targetWorkspace == LibraryWorkspace.cloud) {
+      return _duplicateCloudFolder(folderID);
+    }
+    return _duplicateLocalFolder(folderID);
+  }
+
+  Future<CloudLibraryActionResult> _duplicateCloudFolder(
+    String folderID,
+  ) async {
+    final repository = ref.read(convexStrategyRepositoryProvider);
+    final reporter = ref.read(cloudLibraryActionReporterProvider);
+    final result = await _runCloudAction(
+      action: () async {
+        final inventory = await repository.fetchInventory();
+        final cloudEntries = await ref.read(cloudFolderTreeProvider.future);
+        final foldersById = {
+          for (final entry in cloudEntries) entry.folder.id: entry.folder,
+        };
+        if (!foldersById.containsKey(folderID)) return false;
+
+        final tree = folderAndDescendantIds(folderID, inventory.folders);
+        final treeIds = tree.toSet();
+        final newFolderIds = {
+          for (final id in tree) id: const Uuid().v4(),
+        };
+
+        for (final oldId in tree) {
+          final source = foldersById[oldId];
+          if (source == null) continue;
+          final isRoot = oldId == folderID;
+          final icon = FolderIconRegistry.resolve(source.iconId).iconData;
+          await repository.createFolder(
+            publicId: newFolderIds[oldId]!,
+            name: isRoot ? '${source.name} (Copy)' : source.name,
+            parentFolderPublicId:
+                isRoot ? source.parentID : newFolderIds[source.parentID],
+            iconId: source.iconId,
+            iconCodePoint: icon?.codePoint,
+            iconFontFamily: icon?.fontFamily,
+            iconFontPackage: icon?.fontPackage,
+            color: source.color.name,
+            customColorValue: source.customColor?.toARGB32(),
+          );
+        }
+
+        for (final MapEntry(key: strategyId, value: strategyFolderId)
+            in inventory.strategies.entries) {
+          if (!treeIds.contains(strategyFolderId)) continue;
+          final RemoteStrategyShell shell;
+          try {
+            final sameAccount = await sendCloudWork(
+              ref.container.read,
+              strategyId: strategyId,
+              copy: CloudStrategyCopy.duplicate,
+            );
+            shell = await repository.fetchShell(strategyId);
+            sameAccount();
+          } on CloudCopyDeclined {
+            return false;
+          } on CloudWorkNotSent catch (error) {
+            reporter.showMessage(
+              cloudStrategyCopyRefusal(
+                ref.read(l10nProvider),
+                error,
+                CloudStrategyCopy.duplicate,
+              ),
+            );
+            return false;
+          }
+          try {
+            await repository.duplicateStrategy(
+              sourceStrategyPublicId: strategyId,
+              publicId: const Uuid().v4(),
+              name: shell.header.name,
+              folderPublicId: newFolderIds[strategyFolderId],
+            );
+          } on Object catch (error) {
+            if (!isStrategyTooLargeToDuplicateError(error)) rethrow;
+            reporter.showMessage(
+              ref.read(l10nProvider).strategyMsgTooLargeToDuplicate,
+            );
+            return false;
+          }
+        }
+        return true;
+      },
+      source: 'folder:duplicate',
+      failureMessage: ref.read(l10nProvider).strategyMsgDuplicateFailed,
+      showFailureMessage: true,
+    );
+    ref.invalidate(cloudFoldersProvider);
+    ref.invalidate(cloudFolderTreeProvider);
+    ref.invalidate(cloudStrategiesProvider);
+    return result;
+  }
+
+  Future<CloudLibraryActionResult> _duplicateLocalFolder(
+    String folderID,
+  ) async {
+    const library = LocalLibrary();
+    final storedFolders = library.storedFolders;
+    final foldersById = {
+      for (final folder in storedFolders) folder.id: folder,
+    };
+    if (!foldersById.containsKey(folderID)) {
+      final message = ref.read(l10nProvider).strategyMsgDuplicateFailed;
+      ref.read(cloudLibraryActionReporterProvider).showMessage(message);
+      return CloudLibraryActionResult.failed(message);
+    }
+
+    final tree = folderAndDescendantIds(folderID, {
+      for (final folder in storedFolders) folder.id: folder.parentID,
+    });
+    final treeIds = tree.toSet();
+    final newFolderIds = {
+      for (final id in tree) id: const Uuid().v4(),
+    };
+
+    for (final oldId in tree) {
+      final source = foldersById[oldId]!;
+      final isRoot = oldId == folderID;
+      final duplicatedFolder = Folder(
+        iconId: source.iconId,
+        name: isRoot ? '${source.name} (Copy)' : source.name,
+        id: newFolderIds[oldId]!,
+        dateCreated: DateTime.now(),
+        parentID: isRoot ? source.parentID : newFolderIds[source.parentID],
+        customColor: source.customColor,
+        color: source.color,
+      );
+      (await library.addFolder(duplicatedFolder)).orThrow();
+    }
+
+    final strategyIds = [
+      for (final strategy in ref.read(localLibraryViewProvider).strategies.value)
+        if (treeIds.contains(strategy.folderId)) strategy.id,
+    ];
+    var totalMissingPictures = 0;
+
+    for (final strategyId in strategyIds) {
+      final originalStrategy = await library.readStrategy(strategyId);
+      if (originalStrategy == null) continue;
+      final newPages = originalStrategy.pages
+          .map((page) => page.copyWith(id: const Uuid().v4()))
+          .toList();
+      final newStrategyId = const Uuid().v4();
+
+      try {
+        totalMissingPictures += await PlacedImageProvider.copyImageFiles(
+          fromStrategyID: strategyId,
+          toStrategyID: newStrategyId,
+          pictures: [
+            for (final page in originalStrategy.pages) ...[
+              for (final image in page.imageData)
+                (id: image.pictureId, fileExtension: image.fileExtension),
+              for (final link in page.lineUpLinks)
+                for (final image in link.images)
+                  (id: image.id, fileExtension: image.fileExtension),
+            ],
+          ],
+        );
+      } on FileSystemException catch (error, stackTrace) {
+        AppErrorReporter.reportWarning(
+          'Failed to copy the images of a strategy while duplicating a folder.',
+          source: 'folder.duplicate',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        try {
+          final images = await PlacedImageProvider.getImageFolder(newStrategyId);
+          await images.parent.delete(recursive: true);
+        } on FileSystemException {
+          // ignore: empty_catches
+        }
+        final message = ref.read(l10nProvider).strategyMsgDuplicateImagesFailed;
+        ref.read(cloudLibraryActionReporterProvider).showMessage(message);
+        return CloudLibraryActionResult.failed(message);
+      }
+
+      final duplicatedStrategy = StrategyData(
+        id: newStrategyId,
+        name: originalStrategy.name,
+        mapData: originalStrategy.mapData,
+        versionNumber: originalStrategy.versionNumber,
+        lastEdited: DateTime.now(),
+        folderID: newFolderIds[originalStrategy.folderID],
+        pages: newPages,
+        themeProfileId: originalStrategy.themeProfileId,
+        themeOverridePalette: originalStrategy.themeOverridePalette,
+      );
+      (await library.addStrategy(duplicatedStrategy)).orThrow();
+    }
+
+    if (totalMissingPictures > 0) {
+      ref.read(cloudLibraryActionReporterProvider).showMessage(
+            ref
+                .read(l10nProvider)
+                .strategyMsgDuplicatedMissingPictures(totalMissingPictures),
+          );
+    }
+    return CloudLibraryActionResult.succeeded;
   }
 
   Future<CloudLibraryActionResult> deleteFolder(

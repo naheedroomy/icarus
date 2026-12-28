@@ -837,6 +837,22 @@ class _FolderCardState extends ConsumerState<FolderCard>
               },
         child: Text(l10n.commonEdit),
       ),
+      if (!widget.isDemo)
+        ShadContextMenuItem(
+          leading: const Icon(LucideIcons.copy),
+          enabled: _canManage,
+          onPressed: !_canManage
+              ? null
+              : () {
+                  _closeMenus();
+                  if (_refusedOffline()) return;
+                  ref.read(folderProvider.notifier).duplicateFolder(
+                        id,
+                        workspace: widget.store,
+                      );
+                },
+          child: Text(l10n.strategyTileDuplicate),
+        ),
       if (_isCloud && widget.cloudRole == 'owner')
         ShadContextMenuItem(
           leading: const Icon(LucideIcons.link2),
