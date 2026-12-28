@@ -9,6 +9,7 @@ import 'package:icarus/const/line_provider.dart';
 import 'package:icarus/const/maps.dart';
 import 'package:icarus/const/settings.dart';
 import 'package:icarus/providers/ability_bar_provider.dart';
+import 'package:icarus/providers/collab/strategy_capabilities_provider.dart';
 import 'package:icarus/providers/hovered_map_item_name_provider.dart';
 import 'package:icarus/providers/interaction_state_provider.dart';
 import 'package:icarus/providers/map_provider.dart';
@@ -18,6 +19,8 @@ import 'package:icarus/providers/team_provider.dart';
 import 'package:icarus/services/app_assets.dart';
 import 'package:icarus/widgets/draggable_widgets/zoom_transform.dart';
 import 'package:icarus/widgets/loading_spinner.dart';
+import 'package:icarus/widgets/sidebar_widgets/remove_agent_util.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class AbiilityBar extends ConsumerWidget {
   const AbiilityBar({super.key});
@@ -33,9 +36,11 @@ class AbiilityBar extends ConsumerWidget {
       lineUpProvider
           .select((state) => state.placement?.pinnedLandingId != null),
     );
+    final canEditPages =
+        ref.watch(currentStrategyCapabilitiesProvider).canEditPages;
     final bar = Container(
       width: 90,
-      height: (activeAgent.abilities.length * 71),
+      height: (activeAgent.abilities.length * 71) + (canEditPages ? 48 : 0),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
@@ -147,7 +152,25 @@ class AbiilityBar extends ConsumerWidget {
                 },
               );
             },
-          )
+          ),
+          if (canEditPages)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8, left: 12, right: 12),
+              child: SizedBox(
+                height: 32,
+                width: double.infinity,
+                child: ShadTooltip(
+                  builder: (_) => Text('Remove ${activeAgent.name} & utility'),
+                  child: ShadButton.destructive(
+                    key: const ValueKey('ability-bar-remove-agent'),
+                    padding: EdgeInsets.zero,
+                    onPressed: () =>
+                        showRemoveAgentAndUtilDialog(context, ref, activeAgent),
+                    child: const Icon(LucideIcons.trash2, size: 16),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
