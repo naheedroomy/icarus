@@ -35,7 +35,11 @@
 		@immutable {
 			path /assets/* /canvaskit/* /icons/*
 		}
+		@revalidate {
+			not path /assets/* /canvaskit/* /icons/*
+		}
 		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		header @revalidate Cache-Control "no-cache, must-revalidate"
 		try_files {path} /index.html
 		file_server
 	}
