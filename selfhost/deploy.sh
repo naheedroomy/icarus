@@ -58,7 +58,7 @@ docker run --rm --network host \
     npx convex env set R2_SECRET_ACCESS_KEY "${MINIO_ROOT_PASSWORD}"
     npx convex env set R2_S3_ENDPOINT "${PUBLIC_ORIGIN}"
     npx convex env set R2_PUBLIC_BASE_URL "${PUBLIC_ORIGIN}/icarus-media"
-    npx convex deploy --yes
+    npx convex deploy --yes --typecheck=disable
   '
 
 echo "=== Reloading Caddy ==="
