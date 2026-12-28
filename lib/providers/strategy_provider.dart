@@ -1364,8 +1364,8 @@ class StrategyProvider extends Notifier<StrategyState> {
     final handledLinks = <String>{};
     for (final origin in graph.origins) {
       if (origin.agent.type != agentType) continue;
-      final links = graph
-          .linksFromOrigin(origin.id)
+      final links = graph.links
+          .where((link) => link.originId == origin.id)
           .map((link) => link.id)
           .where(handledLinks.add)
           .toSet();
@@ -1375,8 +1375,8 @@ class StrategyProvider extends Notifier<StrategyState> {
     }
     for (final landing in graph.landings) {
       if (landing.ability.data.type != agentType) continue;
-      final links = graph
-          .linksToLanding(landing.id)
+      final links = graph.links
+          .where((link) => link.landingId == landing.id)
           .map((link) => link.id)
           .where(handledLinks.add)
           .toSet();
