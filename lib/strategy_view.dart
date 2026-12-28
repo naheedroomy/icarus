@@ -505,13 +505,13 @@ class _StrategyViewState extends ConsumerState<StrategyView> {
     if (_hasLeft) open.state = strategyPublicId;
   }
 
-  Future<bool> _leaveToLibrary() async {
+  Future<void> _leaveToLibrary() async {
     final answer = await guardUnsavedStrategyExit(
       context: context,
       ref: ref,
       source: 'StrategyView.leaveToLibrary',
     );
-    if (!mounted) return false;
+    if (!mounted) return;
     if (answer case Leave(:final seen)) {
       switch (ref.read(strategyProvider.notifier).closeStrategy(asked: seen)) {
         case Changed():
@@ -525,12 +525,10 @@ class _StrategyViewState extends ConsumerState<StrategyView> {
           _hasLeft = true;
           if (mounted) Navigator.pop(context);
           forgetCommunityPost(ref, widget.communityPost?.strategyPublicId);
-          return true;
         case GaveWay():
           break;
       }
     }
-    return false;
   }
 
   @override
@@ -720,7 +718,10 @@ class _StrategyViewState extends ConsumerState<StrategyView> {
                         children: [
                           CanvasChrome(
                             child: StrategyBreadcrumb(
-                              onLeave: _leaveToLibrary,
+                              onLeave: () async {
+                                await _leaveToLibrary();
+                                return _hasLeft;
+                              },
                             ),
                           ),
                           const SizedBox(height: 8),
