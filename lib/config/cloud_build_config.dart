@@ -111,10 +111,23 @@ class CloudBuildConfig {
           deploymentUrl: resolvedDeploymentUrl,
           clientId: resolvedClientId,
         );
+      case 'selfhosted':
+        if (resolvedDeploymentUrl.isEmpty || resolvedClientId.isEmpty) {
+          throw StateError(
+            'Self-hosted cloud builds require explicit '
+            'ICARUS_CONVEX_DEPLOYMENT_URL and ICARUS_CONVEX_CLIENT_ID values.',
+          );
+        }
+        _requireHttpsUrl(resolvedDeploymentUrl);
+        return CloudBuildConfig._(
+          environment: resolvedEnvironment,
+          deploymentUrl: resolvedDeploymentUrl,
+          clientId: resolvedClientId,
+        );
       default:
         throw StateError(
           "Unsupported ICARUS_CLOUD_ENVIRONMENT '$environment'. "
-          "Use 'development' or 'production'.",
+          "Use 'development', 'production', or 'selfhosted'.",
         );
     }
   }

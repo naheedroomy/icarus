@@ -137,9 +137,17 @@ Future<void> initializeCloudClients(CloudBuildConfig config) async {
     ),
   );
 
+  const compiledSupabaseUrl = String.fromEnvironment('ICARUS_SUPABASE_URL');
+  const compiledSupabaseAnonKey =
+      String.fromEnvironment('ICARUS_SUPABASE_ANON_KEY');
+
   await Supabase.initialize(
-    url: 'https://gjdirtrtgnawqoruavqn.supabase.co',
-    anonKey: 'sb_publishable_6M0VCSZCvRFrcgNANWPVWw_U06T_rUo',
+    url: compiledSupabaseUrl.isEmpty
+        ? 'https://gjdirtrtgnawqoruavqn.supabase.co'
+        : compiledSupabaseUrl,
+    anonKey: compiledSupabaseAnonKey.isEmpty
+        ? 'sb_publishable_6M0VCSZCvRFrcgNANWPVWw_U06T_rUo'
+        : compiledSupabaseAnonKey,
     authOptions: authOptionsFor(appInstance, driveBuild: driveBuild),
   );
 }

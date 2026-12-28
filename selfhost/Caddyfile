@@ -1,0 +1,42 @@
+{
+	auto_https off
+}
+
+:8080 {
+	# GoTrue Auth API (/auth/v1/* -> gotrue:9999/*)
+	handle_path /auth/v1/* {
+		reverse_proxy gotrue:9999
+	}
+
+	# Live Presence WebSocket (/v1/rooms/* -> presence:8787)
+	handle /v1/rooms/* {
+		reverse_proxy presence:8787
+	}
+
+	# MinIO S3 media storage (presigned PUTs + public GETs)
+	handle /icarus-media/* {
+		reverse_proxy minio:9000 {
+			header_up Host {http.request.host}
+		}
+	}
+
+	# Self-hosted Convex backend (HTTP + WebSocket sync)
+	@convex {
+		path /api/* /version /instance_name /instance_version
+	}
+	handle @convex {
+		reverse_proxy convex-backend:3210
+	}
+
+	# Flutter Web SPA
+	handle {
+		root * /srv/web
+		encode zstd gzip
+		@immutable {
+			path /assets/* /canvaskit/* /icons/*
+		}
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

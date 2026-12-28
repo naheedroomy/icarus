@@ -1,0 +1,8 @@
+{
+  "name": "icarus-presence-selfhost",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.18.1"
+  }
+}

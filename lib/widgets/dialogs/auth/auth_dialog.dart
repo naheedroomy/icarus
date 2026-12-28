@@ -21,6 +21,9 @@ const _bannerDuration = Duration(milliseconds: 180);
 /// Supabase takes an address like `foo@bar`, then can't send to it and
 /// answers as if its mail server had failed, so stop it here.
 final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s.]+$');
+final _usernameShape = RegExp(r'^[A-Za-z0-9._-]{3,32}$');
+const bool _usernameAuthMode = bool.fromEnvironment('ICARUS_USERNAME_AUTH');
+const String _usernameEmailDomain = 'icarus.local';
 
 class AuthDialog extends ConsumerStatefulWidget {
   const AuthDialog({
@@ -113,13 +116,29 @@ class _AuthDialogState extends ConsumerState<AuthDialog> {
     // Enter in a field still submits while a request is out.
     if (_submitting || ref.read(authProvider).isLoading) return;
     final l10n = context.l10n;
-    final email = _emailController.text.trim();
+    final rawIdentifier = _emailController.text.trim();
     final password = _passwordController.text;
     final confirm = _confirmController.text;
 
-    if (!_emailShape.hasMatch(email)) {
-      _setValidationError(l10n.authInvalidEmail, _AuthField.email);
-      return;
+    final String email;
+    if (_usernameAuthMode) {
+      if (_emailShape.hasMatch(rawIdentifier)) {
+        email = rawIdentifier;
+      } else if (_usernameShape.hasMatch(rawIdentifier)) {
+        email = '${rawIdentifier.toLowerCase()}@$_usernameEmailDomain';
+      } else {
+        _setValidationError(
+          'Username must be 3–32 characters (letters, numbers, ., _, -).',
+          _AuthField.email,
+        );
+        return;
+      }
+    } else {
+      if (!_emailShape.hasMatch(rawIdentifier)) {
+        _setValidationError(l10n.authInvalidEmail, _AuthField.email);
+        return;
+      }
+      email = rawIdentifier;
     }
 
     if (_view == _AuthView.resetPassword) {
@@ -263,9 +282,13 @@ class _AuthDialogState extends ConsumerState<AuthDialog> {
               key: const ValueKey('auth-email-field'),
               controller: _emailController,
               focusNode: _emailFocusNode,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              hintText: l10n.authEmailHint,
+              keyboardType: _usernameAuthMode
+                  ? TextInputType.text
+                  : TextInputType.emailAddress,
+              autofillHints: _usernameAuthMode
+                  ? const [AutofillHints.username]
+                  : const [AutofillHints.email],
+              hintText: _usernameAuthMode ? 'Username' : l10n.authEmailHint,
               textInputAction:
                   resetting ? TextInputAction.done : TextInputAction.next,
               onSubmitted: resetting ? (_) => _submit() : null,
@@ -286,7 +309,7 @@ class _AuthDialogState extends ConsumerState<AuthDialog> {
                 hasError: _errorField == _AuthField.password,
               ),
             ],
-            if (_view == _AuthView.signIn)
+            if (_view == _AuthView.signIn && !_usernameAuthMode)
               Align(
                 alignment: Alignment.centerRight,
                 child: ShadButton.link(
@@ -366,7 +389,7 @@ class _AuthDialogState extends ConsumerState<AuthDialog> {
               ],
             ),
             const SizedBox(height: 10),
-            if (!resetting) ...[
+            if (!resetting && !_usernameAuthMode) ...[
               ShadButton.secondary(
                 key: const ValueKey('auth-discord-button'),
                 onPressed:
