@@ -38,6 +38,7 @@ import 'package:icarus/widgets/canvas_paste.dart';
 import 'package:icarus/widgets/delete_capture.dart';
 import 'package:icarus/widgets/dot_matrix_loaders.dart';
 import 'package:icarus/widgets/strategy_access_watcher.dart';
+import 'package:icarus/widgets/strategy_breadcrumb.dart';
 import 'package:icarus/widgets/strategy_view_skeleton.dart';
 import 'package:icarus/widgets/strategy_edit_boundary.dart';
 import 'package:icarus/widgets/strategy_quick_switcher.dart';
@@ -504,13 +505,13 @@ class _StrategyViewState extends ConsumerState<StrategyView> {
     if (_hasLeft) open.state = strategyPublicId;
   }
 
-  Future<void> _leaveToLibrary() async {
+  Future<bool> _leaveToLibrary() async {
     final answer = await guardUnsavedStrategyExit(
       context: context,
       ref: ref,
       source: 'StrategyView.leaveToLibrary',
     );
-    if (!mounted) return;
+    if (!mounted) return false;
     if (answer case Leave(:final seen)) {
       switch (ref.read(strategyProvider.notifier).closeStrategy(asked: seen)) {
         case Changed():
@@ -524,10 +525,12 @@ class _StrategyViewState extends ConsumerState<StrategyView> {
           _hasLeft = true;
           if (mounted) Navigator.pop(context);
           forgetCommunityPost(ref, widget.communityPost?.strategyPublicId);
+          return true;
         case GaveWay():
           break;
       }
     }
+    return false;
   }
 
   @override
@@ -707,22 +710,28 @@ class _StrategyViewState extends ConsumerState<StrategyView> {
                     child: RepaintBoundary(child: InteractiveMap()),
                   ),
                   const Positioned.fill(child: StorePageLoading()),
-                  const Align(
+                  Align(
                     alignment: Alignment.topLeft,
                     child: Padding(
-                      padding: EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           CanvasChrome(
+                            child: StrategyBreadcrumb(
+                              onLeave: _leaveToLibrary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const CanvasChrome(
                             child: StrategyEditBoundary(
                               disabledOpacity: 0.55,
                               child: MapSelector(),
                             ),
                           ),
-                          SizedBox(height: 8),
-                          EditorToolbar(),
+                          const SizedBox(height: 8),
+                          const EditorToolbar(),
                         ],
                       ),
                     ),
