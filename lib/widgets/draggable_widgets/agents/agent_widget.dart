@@ -415,8 +415,14 @@ class AgentWidget extends ConsumerWidget {
           if (lineUpId != null)
             ...buildLineUpAdjacentPageCopyMenuItems(
                 ref, {for (final link in links) link.id})
-          else if (placedAgentNode != null)
+          else if (placedAgentNode != null) ...[
             ...buildAdjacentPageCopyMenuItems(ref, placedAgentNode.id),
+            ...buildAgentWithUtilFollowingCopyMenuItem(
+              ref,
+              agentWidgetId: placedAgentNode.id,
+              agentType: agent.type,
+            ),
+          ],
         ],
         debug: [
           if (viewConeAgent != null &&

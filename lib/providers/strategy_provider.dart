@@ -6,6 +6,7 @@ import 'package:icarus/strategy/cloud_page_rows.dart' show restackedIds;
 import 'package:icarus/services/app_error_reporter.dart';
 import 'package:icarus/providers/collab/move_to_cloud_provider.dart';
 import 'package:icarus/config/platform_policy.dart';
+import 'package:icarus/const/agents.dart';
 import 'package:icarus/const/page_copy_id.dart';
 import 'package:icarus/const/transition_data.dart';
 import 'package:icarus/const/placed_classes.dart';
@@ -1323,6 +1324,67 @@ class StrategyProvider extends Notifier<StrategyState> {
       if (result == PageCopyResult.copied) copiedAny = true;
       if (result == PageCopyResult.toldOnScreen) toldOnScreen = true;
     }
+    if (copiedAny) return PageCopyResult.copied;
+    if (toldOnScreen) return PageCopyResult.toldOnScreen;
+    return PageCopyResult.alreadyThere;
+  }
+
+  /// Copies [agentWidgetId], all placed abilities for [agentType], and all
+  /// lineups involving [agentType] on the current page to every following page,
+  /// skipping any page that already holds each item.
+  Future<PageCopyResult> copyAgentAndUtilToFollowingPages({
+    required String agentWidgetId,
+    required AgentType agentType,
+  }) async {
+    final canvas = _canvasOnScreen();
+    if (canvas == null || !_storeOwnsPages) return PageCopyResult.unavailable;
+    final following = _followingDrawnPageIds();
+    if (following.isEmpty) return PageCopyResult.unavailable;
+
+    var copiedAny = false;
+    var toldOnScreen = false;
+    void record(PageCopyResult result) {
+      if (result == PageCopyResult.copied) copiedAny = true;
+      if (result == PageCopyResult.toldOnScreen) toldOnScreen = true;
+    }
+
+    if (agentWidgetId.isNotEmpty) {
+      record(await copyPlacedWidgetToFollowingPages(widgetId: agentWidgetId));
+    }
+
+    final abilityIds = [
+      for (final ability in canvas.abilities)
+        if (ability.data.type == agentType) ability.id,
+    ];
+    for (final abilityId in abilityIds) {
+      record(await copyPlacedWidgetToFollowingPages(widgetId: abilityId));
+    }
+
+    final graph = canvas.lineUpGraph;
+    final handledLinks = <String>{};
+    for (final origin in graph.origins) {
+      if (origin.agent.type != agentType) continue;
+      final links = graph
+          .linksFromOrigin(origin.id)
+          .map((link) => link.id)
+          .where(handledLinks.add)
+          .toSet();
+      if (links.isNotEmpty) {
+        record(await copyLineUpsToFollowingPages(linkIds: links));
+      }
+    }
+    for (final landing in graph.landings) {
+      if (landing.ability.data.type != agentType) continue;
+      final links = graph
+          .linksToLanding(landing.id)
+          .map((link) => link.id)
+          .where(handledLinks.add)
+          .toSet();
+      if (links.isNotEmpty) {
+        record(await copyLineUpsToFollowingPages(linkIds: links));
+      }
+    }
+
     if (copiedAny) return PageCopyResult.copied;
     if (toldOnScreen) return PageCopyResult.toldOnScreen;
     return PageCopyResult.alreadyThere;

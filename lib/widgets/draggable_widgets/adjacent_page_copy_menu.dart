@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icarus/const/agents.dart';
 import 'package:icarus/const/settings.dart';
 import 'package:icarus/const/transition_data.dart';
 import 'package:icarus/l10n/l10n.dart';
@@ -99,5 +100,41 @@ List<ShadContextMenuItem> _copyMenuItems(
         child: const Text('Copy to all following pages'),
         onPressed: copyAllFollowing,
       ),
+  ];
+}
+
+List<ShadContextMenuItem> buildAgentWithUtilFollowingCopyMenuItem(
+  WidgetRef ref, {
+  required String agentWidgetId,
+  required AgentType agentType,
+}) {
+  if (agentWidgetId.isEmpty) return const [];
+  final notifier = ref.read(strategyProvider.notifier);
+  final followingCount =
+      notifier.followingPageCountForPlacedWidget(agentWidgetId);
+  if (followingCount < 1) return const [];
+  return [
+    ShadContextMenuItem(
+      leading: const Icon(LucideIcons.chevronsDown, size: 16),
+      child: Text(
+        followingCount == 1
+            ? 'Copy agent & utility to next page'
+            : 'Copy agent & utility to all following pages',
+      ),
+      onPressed: () async {
+        final result = await notifier.copyAgentAndUtilToFollowingPages(
+          agentWidgetId: agentWidgetId,
+          agentType: agentType,
+        );
+        if (result == PageCopyResult.alreadyThere) {
+          Settings.showToast(
+            message: followingCount == 1
+                ? 'Next page already has this agent & utility.'
+                : 'All following pages already have this agent & utility.',
+            backgroundColor: Settings.tacticalVioletTheme.primary,
+          );
+        }
+      },
+    ),
   ];
 }
