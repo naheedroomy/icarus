@@ -20,11 +20,10 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: icarus-cloudflared
     restart: unless-stopped
+    network_mode: host
     command: tunnel --no-autoupdate run --token ${CLOUDFLARED_TUNNEL_TOKEN}
     depends_on:
       - caddy
-    networks:
-      - icarus
 
   convex-backend:
     image: ghcr.io/convex/convex-backend:latest
