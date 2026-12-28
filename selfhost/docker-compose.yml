@@ -27,7 +27,7 @@ services:
       - icarus
 
   convex-backend:
-    image: ghcr.io/get-convex/convex-backend:latest
+    image: ghcr.io/convex/convex-backend:latest
     container_name: icarus-convex
     restart: unless-stopped
     ports:
