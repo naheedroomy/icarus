@@ -886,6 +886,34 @@ class StrategyProvider extends Notifier<StrategyState> {
     return pages[targetIndex].publicId;
   }
 
+  List<String> _followingDrawnPageIds() {
+    final pages = ref.read(drawnCloudPagesProvider)?.pages ?? const [];
+    final currentIndex = pages.indexWhere(
+      (page) =>
+          page.publicId == ref.read(strategyPageSessionProvider).activePageId,
+    );
+    if (currentIndex < 0 || currentIndex + 1 >= pages.length) return const [];
+    return [
+      for (var i = currentIndex + 1; i < pages.length; i++) pages[i].publicId,
+    ];
+  }
+
+  int followingPageCountForPlacedWidget(String widgetId) {
+    if (widgetId.isEmpty) return 0;
+    return _storeOwnsPages &&
+            _currentStrategyCanEditPages() &&
+            _idsOnScreen().contains(widgetId)
+        ? _followingDrawnPageIds().length
+        : 0;
+  }
+
+  int followingPageCountForLineUps(Set<String> linkIds) {
+    if (linkIds.isEmpty) return 0;
+    return _storeOwnsPages && _currentStrategyCanEditPages()
+        ? _followingDrawnPageIds().length
+        : 0;
+  }
+
   static const copyCheckWait = Duration(seconds: 5);
 
   Future<PageCopyResult> _copyThroughStore(
@@ -897,13 +925,31 @@ class StrategyProvider extends Notifier<StrategyState> {
     required StrategyOp Function(String pageId, int sortIndex) op,
   }) async {
     if (!_currentStrategyCanEditPages()) return PageCopyResult.unavailable;
-    final strategyId = state.strategyId;
     final pageId = _adjacentDrawnPageId(direction);
-    if (strategyId == null) return PageCopyResult.unavailable;
     if (pageId == null) {
       ref.read(storeEditNoticeProvider)(const PageChangePageGoneFace());
       return PageCopyResult.toldOnScreen;
     }
+    return _copyThroughStoreToPage(
+      pageId,
+      holdsIt: holdsIt,
+      lastSortIndex: lastSortIndex,
+      onServer: onServer,
+      op: op,
+    );
+  }
+
+  Future<PageCopyResult> _copyThroughStoreToPage(
+    String pageId, {
+    required bool Function(store.PageContent page) holdsIt,
+    required int Function(store.PageContent page) lastSortIndex,
+    required ({bool holds, int last}) Function(RemotePageSnapshot page)
+        onServer,
+    required StrategyOp Function(String pageId, int sortIndex) op,
+  }) async {
+    if (!_currentStrategyCanEditPages()) return PageCopyResult.unavailable;
+    final strategyId = state.strategyId;
+    if (strategyId == null) return PageCopyResult.unavailable;
     final check = await _checkOnServer(strategyId, pageId, onServer);
     if (state.strategyId != strategyId) {
       ref.read(storeEditNoticeProvider)(const PageChangeNotSavedFace());
@@ -1073,6 +1119,55 @@ class StrategyProvider extends Notifier<StrategyState> {
     );
   }
 
+  /// Copies [widgetId] to every page following the one on screen, skipping any
+  /// page that already holds the item (or a copy of it).
+  Future<PageCopyResult> copyPlacedWidgetToFollowingPages({
+    required String widgetId,
+  }) async {
+    if (widgetId.isEmpty || !_storeOwnsPages) return PageCopyResult.unavailable;
+    final element = _cloudElementOnScreen(widgetId);
+    if (element == null) return PageCopyResult.unavailable;
+    final following = _followingDrawnPageIds();
+    if (following.isEmpty) return PageCopyResult.unavailable;
+    final root = pageCopyRoot(widgetId);
+
+    var copiedAny = false;
+    var toldOnScreen = false;
+    for (final pageId in following) {
+      final copyId = newPageCopyId(widgetId);
+      final result = await _copyThroughStoreToPage(
+        pageId,
+        holdsIt: (page) => page.elements.any(
+          (row) =>
+              row is store.LiveElement && pageCopyRoot(row.publicId) == root,
+        ),
+        lastSortIndex: StorePageStructure.lastElementSortIndex,
+        onServer: (page) {
+          final live = [
+            for (final row in page.elements)
+              if (!row.deleted) row,
+          ];
+          return (
+            holds: live.any((row) => pageCopyRoot(row.publicId) == root),
+            last: live.map((row) => row.sortIndex).fold(-1, max),
+          );
+        },
+        op: (targetPageId, sortIndex) => _elementCopyOp(
+          widgetId: widgetId,
+          copyId: copyId,
+          pageId: targetPageId,
+          element: element,
+          sortIndex: sortIndex,
+        ),
+      );
+      if (result == PageCopyResult.copied) copiedAny = true;
+      if (result == PageCopyResult.toldOnScreen) toldOnScreen = true;
+    }
+    if (copiedAny) return PageCopyResult.copied;
+    if (toldOnScreen) return PageCopyResult.toldOnScreen;
+    return PageCopyResult.alreadyThere;
+  }
+
   static ElementAddOp _elementCopyOp({
     required String widgetId,
     required String copyId,
@@ -1170,6 +1265,67 @@ class StrategyProvider extends Notifier<StrategyState> {
       );
     }
     return PageCopyResult.unavailable;
+  }
+
+  /// Copies the lineups [linkIds] to every page following the one on screen,
+  /// skipping any page that already holds one of them.
+  Future<PageCopyResult> copyLineUpsToFollowingPages({
+    required Set<String> linkIds,
+  }) async {
+    final strategyId = state.strategyId;
+    final canvas = _canvasOnScreen();
+    if (canvas == null || strategyId == null || !_storeOwnsPages) {
+      return PageCopyResult.unavailable;
+    }
+    final following = _followingDrawnPageIds();
+    if (following.isEmpty) return PageCopyResult.unavailable;
+
+    var copiedAny = false;
+    var toldOnScreen = false;
+    for (final pageId in following) {
+      final copy = canvas.lineUpGraph.copyOfLinks(linkIds);
+      if (copy.links.isEmpty) return PageCopyResult.unavailable;
+      final rows = cloudLineupRows(copy).rows;
+      if (rows.length != 1) return PageCopyResult.unavailable;
+      final group = rows.single;
+      final result = await _copyThroughStoreToPage(
+        pageId,
+        holdsIt: (page) => _hasAnyOf(
+          [
+            for (final existing
+                in page.lineupGroups.whereType<store.LiveLineupGroup>())
+              ..._linkIdsIn(existing.payload.data.toJson()),
+          ],
+          copy,
+        ),
+        lastSortIndex: StorePageStructure.lastLineupSortIndex,
+        onServer: (page) {
+          final live = [
+            for (final existing in page.lineups)
+              if (!existing.deleted) existing,
+          ];
+          return (
+            holds: _hasAnyOf([
+              for (final existing in live)
+                ..._linkIdsIn(cloudPayloadData(existing.payload)),
+            ], copy),
+            last: live.map((existing) => existing.sortIndex).fold(-1, max),
+          );
+        },
+        op: (targetPageId, sortIndex) => LineupGroupAddOp(
+          opId: const Uuid().v4(),
+          lineupPublicId: group.publicId,
+          pagePublicId: targetPageId,
+          payload: decodeLineupGroupPayload(group.payload),
+          sortIndex: sortIndex,
+        ),
+      );
+      if (result == PageCopyResult.copied) copiedAny = true;
+      if (result == PageCopyResult.toldOnScreen) toldOnScreen = true;
+    }
+    if (copiedAny) return PageCopyResult.copied;
+    if (toldOnScreen) return PageCopyResult.toldOnScreen;
+    return PageCopyResult.alreadyThere;
   }
 
   static Iterable<String> _linkIdsIn(Map<String, Object?> data) => [

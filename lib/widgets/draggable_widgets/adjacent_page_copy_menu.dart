@@ -19,6 +19,9 @@ List<ShadContextMenuItem> buildAdjacentPageCopyMenuItems(
       widgetId: widgetId,
       direction: direction,
     ),
+    followingCount: notifier.followingPageCountForPlacedWidget(widgetId),
+    copyToFollowing: () =>
+        notifier.copyPlacedWidgetToFollowingPages(widgetId: widgetId),
   );
 }
 
@@ -37,14 +40,19 @@ List<ShadContextMenuItem> buildLineUpAdjacentPageCopyMenuItems(
       linkIds: linkIds,
       direction: direction,
     ),
+    followingCount: notifier.followingPageCountForLineUps(linkIds),
+    copyToFollowing: () =>
+        notifier.copyLineUpsToFollowingPages(linkIds: linkIds),
   );
 }
 
 List<ShadContextMenuItem> _copyMenuItems(
   AppLocalizations l10n,
   List<PageTransitionDirection> directions,
-  Future<PageCopyResult> Function(PageTransitionDirection direction) copyTo,
-) {
+  Future<PageCopyResult> Function(PageTransitionDirection direction) copyTo, {
+  required int followingCount,
+  required Future<PageCopyResult> Function() copyToFollowing,
+}) {
   Future<void> copy(PageTransitionDirection direction) async {
     final result = await copyTo(direction);
     switch (result) {
@@ -62,6 +70,16 @@ List<ShadContextMenuItem> _copyMenuItems(
     }
   }
 
+  Future<void> copyAllFollowing() async {
+    final result = await copyToFollowing();
+    if (result == PageCopyResult.alreadyThere) {
+      Settings.showToast(
+        message: 'All following pages already have this item.',
+        backgroundColor: Settings.tacticalVioletTheme.primary,
+      );
+    }
+  }
+
   return [
     if (directions.contains(PageTransitionDirection.backward))
       ShadContextMenuItem(
@@ -74,6 +92,12 @@ List<ShadContextMenuItem> _copyMenuItems(
         leading: const Icon(LucideIcons.arrowDown, size: 16),
         child: Text(l10n.canvasItemCopyToNextPage),
         onPressed: () => copy(PageTransitionDirection.forward),
+      ),
+    if (followingCount > 1)
+      ShadContextMenuItem(
+        leading: const Icon(LucideIcons.chevronsDown, size: 16),
+        child: const Text('Copy to all following pages'),
+        onPressed: copyAllFollowing,
       ),
   ];
 }
