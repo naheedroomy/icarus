@@ -102,10 +102,11 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           SSH_CMD="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes"
-          $SSH_CMD "${VPS_USER}@${VPS_HOST}" "mkdir -p /opt/icarus/selfhost/web /opt/icarus/convex"
+          $SSH_CMD "${VPS_USER}@${VPS_HOST}" "mkdir -p /opt/icarus/selfhost/web /opt/icarus/convex /opt/icarus/presence/src"
           rsync -az --delete -e "$SSH_CMD" build/web/ "${VPS_USER}@${VPS_HOST}:/opt/icarus/selfhost/web/"
           rsync -az --delete --exclude='.env' --exclude='web/' -e "$SSH_CMD" selfhost/ "${VPS_USER}@${VPS_HOST}:/opt/icarus/selfhost/"
           rsync -az --delete -e "$SSH_CMD" convex/ "${VPS_USER}@${VPS_HOST}:/opt/icarus/convex/"
+          rsync -az --delete -e "$SSH_CMD" presence/src/ "${VPS_USER}@${VPS_HOST}:/opt/icarus/presence/src/"
           rsync -az -e "$SSH_CMD" package.json package-lock.json "${VPS_USER}@${VPS_HOST}:/opt/icarus/"
 
       - name: Deploy Stack on VPS
