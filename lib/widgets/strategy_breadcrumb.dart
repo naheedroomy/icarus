@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icarus/collab/convex_strategy_repository.dart';
 import 'package:icarus/const/settings.dart';
 import 'package:icarus/l10n/l10n.dart';
 import 'package:icarus/providers/collab/remote_library_provider.dart';
@@ -10,6 +11,19 @@ import 'package:icarus/providers/strategy_provider.dart';
 import 'package:icarus/strategy/local_library_view.dart';
 import 'package:icarus/strategy/strategy_page_models.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
+
+/// Looks up a cloud strategy's actual containing folder from Convex so the
+/// breadcrumb stays accurate after a hard reload or quick-switcher jump.
+final _cloudStrategyFolderIdProvider =
+    FutureProvider.autoDispose.family<String?, String>((ref, strategyId) async {
+  try {
+    final inventory =
+        await ref.read(convexStrategyRepositoryProvider).fetchInventory();
+    return inventory.strategies[strategyId];
+  } catch (_) {
+    return null;
+  }
+});
 
 /// Clickable folder breadcrumb bar shown in the top-left of the strategy
 /// viewer/editor, matching [LibraryBreadcrumb]. Clicking any crumb exits the
@@ -127,9 +141,13 @@ class StrategyBreadcrumb extends ConsumerWidget {
           (ref.watch(cloudAllFoldersProvider).valueOrNull ?? const [])
               .map((entry) => entry.folder)
               .toList(growable: false);
-      final folderId = ref
-          .read(folderProvider.notifier)
-          .currentFolderIdForWorkspace(LibraryWorkspace.cloud);
+      final resolvedFolderId = strategyId != null
+          ? ref.watch(_cloudStrategyFolderIdProvider(strategyId)).valueOrNull
+          : null;
+      final folderId = resolvedFolderId ??
+          ref
+              .read(folderProvider.notifier)
+              .currentFolderIdForWorkspace(LibraryWorkspace.cloud);
       if (folderId == null) return const [];
       Folder? current =
           cloudFolders.where((item) => item.id == folderId).firstOrNull;
