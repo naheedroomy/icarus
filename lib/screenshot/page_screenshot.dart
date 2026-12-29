@@ -201,6 +201,54 @@ Future<T> _renderEditorPage<T>(
 /// One page's screenshot, with what its file is named after.
 typedef PageScreenshot = ({int number, String name, Uint8List png});
 
+/// One rendered page for Stratdeck publishing, preserving its stable [pageId]
+/// and [sortIndex].
+typedef PublishedPageScreenshot = ({
+  String pageId,
+  String name,
+  int sortIndex,
+  Uint8List png,
+});
+
+/// Renders every page of an arbitrary saved [strategy] (not necessarily open
+/// in the editor) to PNGs in `sortIndex` order.
+Future<List<PublishedPageScreenshot>> captureStandaloneStrategyPages(
+  WidgetRef ref, {
+  required StrategyData strategy,
+  required Map<String, StrategyImageSource> images,
+  bool transparentBackground = false,
+  void Function(int page, int total)? onPage,
+  bool Function() isCancelled = _never,
+}) async {
+  final ordered = [...strategy.pages]
+    ..sortBySortIndex((page) => page.sortIndex);
+  final numbered = [
+    for (final (index, page) in ordered.indexed)
+      (number: index + 1, page: page),
+  ];
+  final shots = <PublishedPageScreenshot>[];
+  await _renderPages(
+    ref,
+    strategy: strategy,
+    pages: numbered,
+    images: images,
+    transparentBackground: transparentBackground,
+    pixelRatio: 1,
+    read: _png,
+    onPage: onPage,
+    onRendered: (_, page, png) {
+      shots.add((
+        pageId: page.id,
+        name: page.name,
+        sortIndex: page.sortIndex,
+        png: png,
+      ));
+    },
+    isCancelled: isCancelled,
+  );
+  return shots;
+}
+
 /// Renders the open strategy's pages [pageIds] to PNGs, in page order.
 ///
 /// Unlike [captureEditorPage], this reads the strategy as saved, because the
