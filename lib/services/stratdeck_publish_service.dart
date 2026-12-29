@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:icarus/collab/cloud_library_models.dart';
 import 'package:icarus/collab/collab_models.dart';
 import 'package:icarus/collab/convex_strategy_repository.dart';
 import 'package:icarus/const/placed_media_dimensions.dart';
@@ -271,8 +272,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
 
   if (store == LibraryWorkspace.cloud) {
     final repo = ref.read(convexStrategyRepositoryProvider);
-    final allFolders = ref.read(cloudAllFoldersProvider).valueOrNull ??
-        await repo.fetchFolders();
+    final allFolders = await repo.fetchFolders();
     final sideSubfolders = [
       for (final f in allFolders)
         if (f.folder.parentID == folder.id)
@@ -284,11 +284,36 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
         'No "Attack" or "Defense" subfolders found inside this folder.',
       );
     }
+
+    // Recursively collect all descendant folder IDs under a side subfolder
+    // so strategies placed inside nested subfolders under Attack/Defense are included.
+    List<String> collectSubtreeIds(String rootId) {
+      final result = <String>[rootId];
+      final queue = <String>[rootId];
+      while (queue.isNotEmpty) {
+        final current = queue.removeAt(0);
+        for (final f in allFolders) {
+          if (f.folder.parentID == current) {
+            result.add(f.folder.id);
+            queue.add(f.folder.id);
+          }
+        }
+      }
+      return result;
+    }
+
     for (final sub in sideSubfolders) {
       if (cancelled()) {
         throw const StratdeckPublishException('Publish cancelled.');
       }
-      final strategies = await repo.fetchStrategiesForFolder(sub.folder.id);
+      final subtreeIds = collectSubtreeIds(sub.folder.id);
+      final strategies = <CloudStrategyEntry>[];
+      for (final subFolderId in subtreeIds) {
+        if (cancelled()) {
+          throw const StratdeckPublishException('Publish cancelled.');
+        }
+        strategies.addAll(await repo.fetchStrategiesForFolder(subFolderId));
+      }
       strategies.sort(
         (a, b) => a.strategy.name
             .toLowerCase()
@@ -319,10 +344,24 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
         'No "Attack" or "Defense" subfolders found inside this folder.',
       );
     }
+
+    Set<String> collectLocalSubtreeIds(String rootId) {
+      final result = <String>{rootId};
+      final queue = <String>[rootId];
+      while (queue.isNotEmpty) {
+        final current = queue.removeAt(0);
+        for (final child in local.folderChildren(current)) {
+          if (result.add(child.id)) queue.add(child.id);
+        }
+      }
+      return result;
+    }
+
     final allStrategies = local.strategies.value.toList(growable: false);
     for (final sub in sideSubfolders) {
+      final subtreeIds = collectLocalSubtreeIds(sub.folder.id);
       final strategies = allStrategies
-          .where((s) => s.folderId == sub.folder.id)
+          .where((s) => s.folderId != null && subtreeIds.contains(s.folderId))
           .toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       for (var i = 0; i < strategies.length; i++) {
