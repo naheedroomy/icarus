@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icarus/const/coordinate_system.dart';
 import 'package:icarus/const/placed_classes.dart';
+import 'package:icarus/providers/area_ability_opacity_provider.dart';
 import 'package:icarus/providers/strategy_settings_provider.dart';
 import 'package:icarus/widgets/custom_border_container.dart';
 import 'package:icarus/widgets/draggable_widgets/ability/ability_widget.dart';
@@ -57,6 +58,9 @@ class CustomSquareWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rangeOpacity = AbilityRangeOpacity.of(context);
+    final areaOpacity = ref.watch(areaAbilityOpacityProvider);
+    final effectiveFillAlpha =
+        fillAlpha ?? (areaOpacity * 255).round().clamp(0, 255);
     final coordinateSystem = CoordinateSystem.instance;
 
     final double scaledWidth;
@@ -119,7 +123,7 @@ class CustomSquareWidget extends ConsumerWidget {
                         hasTop: hasTopborder,
                         hasSide: hasSideBorders,
                         isTransparent: isTransparent,
-                        fillAlpha: fillAlpha,
+                        fillAlpha: effectiveFillAlpha,
                       ),
                     ),
                   ),

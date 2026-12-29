@@ -28,7 +28,7 @@ class CustomBorderContainer extends StatelessWidget {
         children: [
           Positioned.fill(
             child: ColoredBox(
-              color: color.withAlpha(isTransparent ? 0 : (fillAlpha ?? 153)),
+              color: color.withAlpha(isTransparent ? 0 : (fillAlpha ?? 100)),
             ),
           ),
 

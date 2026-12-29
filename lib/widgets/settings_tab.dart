@@ -9,6 +9,7 @@ import 'package:icarus/const/settings.dart';
 import 'package:icarus/const/shortcut_info.dart';
 import 'package:icarus/l10n/l10n.dart';
 import 'package:icarus/providers/action_provider.dart';
+import 'package:icarus/providers/area_ability_opacity_provider.dart';
 import 'package:icarus/providers/map_provider.dart';
 import 'package:icarus/providers/user_preferences_provider.dart';
 import 'package:icarus/providers/marker_sizes_sync.dart';
@@ -416,6 +417,31 @@ class _StrategySettingsSections extends ConsumerWidget {
                   ref.read(actionProvider.notifier).performTransaction(
                     groups: const [ActionGroup.strategySettings],
                     mutation: () => settings.updateAbilitySize(end),
+                  );
+                },
+              ),
+              Builder(
+                builder: (context) {
+                  final areaOpacityPercent =
+                      (ref.watch(areaAbilityOpacityProvider) * 100)
+                          .roundToDouble();
+                  return _SettingsSliderTile(
+                    icon: LucideIcons.droplet,
+                    iconColor: Settings.settingsAbilityAccent,
+                    title: 'Area Ability Opacity',
+                    description:
+                        'Fill opacity for rectangular & beam abilities (e.g. Paranoia, Fault Line, Nightfall).',
+                    value: areaOpacityPercent,
+                    min: 10,
+                    max: 100,
+                    divisions: 18,
+                    accentColor: Settings.accentInk,
+                    valueLabel: '${areaOpacityPercent.round()}%',
+                    onChanged: (value) {
+                      ref
+                          .read(areaAbilityOpacityProvider.notifier)
+                          .setOpacity(value / 100);
+                    },
                   );
                 },
               ),
