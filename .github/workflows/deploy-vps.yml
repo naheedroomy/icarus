@@ -71,6 +71,8 @@ jobs:
         run: fvm flutter pub get
 
       - name: Build Web Client
+        env:
+          ICARUS_STRATDECK_PUBLISH_TOKEN: ${{ secrets.ICARUS_STRATDECK_PUBLISH_TOKEN }}
         run: >-
           fvm flutter build web --no-wasm-dry-run
           --dart-define=ICARUS_CLOUD_ENVIRONMENT=selfhosted
@@ -79,6 +81,7 @@ jobs:
           --dart-define=ICARUS_SUPABASE_URL="${PUBLIC_ORIGIN}"
           --dart-define=ICARUS_SUPABASE_ANON_KEY="selfhost-anon-key"
           --dart-define=ICARUS_USERNAME_AUTH=true
+          --dart-define=ICARUS_STRATDECK_PUBLISH_TOKEN="${ICARUS_STRATDECK_PUBLISH_TOKEN}"
 
       - name: Prepare Web Fonts
         run: fvm dart run tool/prepare_web_fonts.dart build/web
