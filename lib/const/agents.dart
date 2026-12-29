@@ -728,7 +728,6 @@ class AgentData implements DraggableData {
         height: 28 * inGameMeters,
         iconPath: agent.abilities[1].iconPath,
         color: Colors.deepPurple,
-        fillAlpha: 166,
       );
 
       return agent;

@@ -162,7 +162,10 @@ class CustomSquareWidget extends ConsumerWidget {
               ),
             ),
           Positioned(
-            bottom: 0,
+            top: isWall
+                ? null
+                : resizeButtonOffset + (scaledHeight - scaledAbilitySize) / 2,
+            bottom: isWall ? 0 : null,
             left: (scaledWidth / 2) - (scaledAbilitySize / 2),
             child: Transform.rotate(
               angle: -(rotation ?? 0),

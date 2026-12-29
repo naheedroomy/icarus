@@ -121,7 +121,7 @@ class ResizableSquareWidget extends ConsumerWidget {
             ),
           ),
           Positioned(
-            bottom: 0,
+            bottom: isWall ? 0 : scaledDistance + (scaledLength / 2),
             left: (scaledWidth - scaledAbilitySize) / 2,
             child: Transform.rotate(
               angle: -(rotation ?? 0),
