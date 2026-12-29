@@ -26,6 +26,9 @@ import 'package:icarus/widgets/window_chrome.dart';
 import 'package:icarus/widgets/context_menu_region.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:icarus/widgets/loading_spinner.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+final Uri _externalReplaysUri = Uri.parse('https://replays.xenohass.work');
 
 const double _controlHeight = 28;
 // A fingertip's worth: the strip's 28px controls are for a mouse.
@@ -145,6 +148,19 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
               semanticsLabel: l10n.libraryTabReplays,
               selected: tab == LibraryTab.replays,
               onTap: navigation.showReplays,
+            ),
+            const SizedBox(width: _tabGap),
+          ] else ...[
+            _TabButton(
+              key: const ValueKey('library-tab-replays-external'),
+              icon: LucideIcons.film,
+              label: l10n.libraryTabReplays,
+              semanticsLabel: l10n.libraryTabReplays,
+              selected: false,
+              onTap: () => launchUrl(
+                _externalReplaysUri,
+                webOnlyWindowName: '_self',
+              ),
             ),
             const SizedBox(width: _tabGap),
           ],
@@ -290,6 +306,20 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
             selected: tab == LibraryTab.community,
             height: _phoneControlHeight,
             onTap: navigation.showCommunity,
+          ),
+        ),
+        const SizedBox(width: _tabGap),
+        Expanded(
+          child: _TabButton(
+            key: const ValueKey('library-tab-replays-external'),
+            label: l10n.libraryTabReplays,
+            semanticsLabel: l10n.libraryTabReplays,
+            selected: false,
+            height: _phoneControlHeight,
+            onTap: () => launchUrl(
+              _externalReplaysUri,
+              webOnlyWindowName: '_self',
+            ),
           ),
         ),
       ],
