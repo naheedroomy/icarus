@@ -8,6 +8,8 @@ import 'package:icarus/providers/folder_provider.dart';
 import 'package:icarus/providers/library_navigation_provider.dart';
 import 'package:icarus/providers/library_workspace_provider.dart';
 import 'package:icarus/providers/strategy_provider.dart';
+import 'package:icarus/services/strategy_route_path.dart';
+import 'package:icarus/services/web_url_sync.dart';
 import 'package:icarus/strategy/local_library_view.dart';
 import 'package:icarus/strategy/strategy_page_models.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -73,6 +75,15 @@ class StrategyBreadcrumb extends ConsumerWidget {
         ? context.l10n.libraryBreadcrumbSharedWithMe
         : context.l10n.libraryTabMyLibrary;
     final strategyName = strategy.name?.trim();
+    if (strategy.id != null && strategy.id!.isNotEmpty) {
+      syncWebHashRoute(
+        buildStrategyViewPath(
+          folderNames: [for (final folder in pathFolders) folder.name],
+          strategyName: strategyName,
+          strategyId: strategy.id!,
+        ),
+      );
+    }
 
     return Container(
       key: const ValueKey('strategy-breadcrumb'),

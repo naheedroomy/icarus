@@ -81,6 +81,7 @@ import 'package:icarus/services/cloud_sign_out_coordinator.dart';
 import 'package:icarus/services/discord_presence_service.dart';
 import 'package:icarus/services/guarded_sign_out.dart';
 import 'package:icarus/services/open_cloud_strategy_store.dart';
+import 'package:icarus/services/strategy_route_path.dart';
 import 'package:icarus/strategy/strategy_import_export.dart';
 import 'package:icarus/strategy/local_library.dart';
 import 'package:icarus/strategy/local_library_view.dart';
@@ -1143,10 +1144,11 @@ class _MyAppState extends ConsumerState<MyApp> {
           Routes.folderNavigator: (context) => const FolderNavigator(),
           Routes.settings: (context) => const SettingsTab(),
         },
-        onGenerateRoute: (settings) => settings.name == Routes.strategyView
+        onGenerateRoute: (settings) => isStrategyViewRoute(settings.name)
             ? StrategyView.restoredRoute(
                 openCloudStrategyId:
-                    ref.read(openCloudStrategyStoreProvider).read(),
+                    extractStrategyIdFromRoute(settings.name) ??
+                        ref.read(openCloudStrategyStoreProvider).read(),
                 opensEmpty: !ref.read(platformPolicyProvider).isWebBeta,
                 asked: ref.read(strategyProvider.notifier).askedByTheUserNow(),
               )
