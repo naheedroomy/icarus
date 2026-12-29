@@ -18,6 +18,7 @@ import 'package:icarus/screenshot/capture_images.dart';
 import 'package:icarus/screenshot/page_screenshot.dart';
 import 'package:icarus/screenshot/refused_captions_watch.dart';
 import 'package:icarus/screenshot/save_screenshots.dart';
+import 'package:icarus/screenshot/web_folder_save.dart';
 import 'package:icarus/screenshot/screenshot_view.dart';
 import 'package:icarus/services/app_error_reporter.dart';
 import 'package:icarus/services/export_save_path.dart';
@@ -239,6 +240,7 @@ class _ScreenshotDialogState extends ConsumerState<ScreenshotDialog> {
     // Where several go is settled first, so a dismissed dialog costs
     // nothing and the choice stays open.
     String? folder;
+    WebDirectoryHandle? webFolder;
     if (pageIds.length > 1 && !kIsWeb) {
       try {
         folder = await FilePicker.platform.getDirectoryPath(
@@ -255,6 +257,23 @@ class _ScreenshotDialogState extends ConsumerState<ScreenshotDialog> {
         return;
       }
       if (folder == null || !mounted) {
+        _busy = false;
+        return;
+      }
+    } else if (pageIds.length > 1 && kIsWeb && supportsWebDirectoryPicker) {
+      try {
+        webFolder = await pickWebDirectory();
+      } catch (error, stackTrace) {
+        _busy = false;
+        AppErrorReporter.reportError(
+          l10n.screenshotDialogFolderPickerFailed,
+          error: error,
+          stackTrace: stackTrace,
+          source: 'ScreenshotDialog.save',
+        );
+        return;
+      }
+      if (webFolder == null || !mounted) {
         _busy = false;
         return;
       }
@@ -311,6 +330,15 @@ class _ScreenshotDialogState extends ConsumerState<ScreenshotDialog> {
           message: l10n.screenshotDialogSavedToFolder(
             shots.length,
             p.basename(folder),
+          ),
+          backgroundColor: Settings.tacticalVioletTheme.primary,
+        );
+      } else if (webFolder != null) {
+        await writeScreenshotsToWebFolder(webFolder, strategyName, shots);
+        Settings.showToast(
+          message: l10n.screenshotDialogSavedToFolder(
+            shots.length,
+            webFolder.name,
           ),
           backgroundColor: Settings.tacticalVioletTheme.primary,
         );

@@ -6,11 +6,9 @@ import 'package:icarus/screenshot/page_screenshot.dart';
 import 'package:icarus/strategy/strategy_import_export.dart';
 import 'package:path/path.dart' as p;
 
-/// The file a page's screenshot is saved as: the strategy, then the page's
-/// number and name, so a folder of them sorts in page order.
+/// The file a page's screenshot is saved as: `<Strategy Name> - <Page Name>.png`.
 String pageScreenshotFileName(String strategyName, PageScreenshot shot) =>
     '${sanitizeStrategyFileName(strategyName)} - '
-    '${shot.number.toString().padLeft(2, '0')} '
     '${sanitizeStrategyFileName(shot.name)}.png';
 
 /// Writes [shots] into [folder], each under [pageScreenshotFileName]. A
