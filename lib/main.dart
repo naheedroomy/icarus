@@ -1134,6 +1134,7 @@ class _MyAppState extends ConsumerState<MyApp> {
         blockBackgroundInteraction: false,
       ),
       child: ShadApp(
+        title: 'Icarus',
         navigatorKey: appNavigatorKey,
         locale: ref.watch(appLocaleProvider),
         supportedLocales: AppLocalizations.supportedLocales,
