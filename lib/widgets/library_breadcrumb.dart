@@ -8,6 +8,8 @@ import 'package:icarus/providers/folder_provider.dart';
 import 'package:icarus/providers/library_navigation_provider.dart';
 import 'package:icarus/providers/library_workspace_provider.dart';
 import 'package:icarus/providers/strategy_provider.dart';
+import 'package:icarus/services/strategy_route_path.dart';
+import 'package:icarus/services/web_url_sync.dart';
 import 'package:icarus/strategy/local_library.dart';
 import 'package:icarus/strategy/strategy_page_models.dart';
 import 'package:icarus/widgets/folder_navigator.dart';
@@ -25,6 +27,14 @@ class LibraryBreadcrumb extends ConsumerWidget {
     final tab = ref.watch(libraryTabProvider);
     final store = ref.watch(libraryWorkspaceProvider);
     final pathFolders = _pathFolders(ref, store);
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      syncWebHashRoute(
+        buildFolderPath(
+          folderNames: [for (final item in pathFolders) item.name],
+          folderId: folder.id,
+        ),
+      );
+    }
     final parent =
         pathFolders.length >= 2 ? pathFolders[pathFolders.length - 2] : null;
 

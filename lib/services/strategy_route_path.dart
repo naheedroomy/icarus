@@ -48,3 +48,41 @@ String? extractStrategyIdFromRoute(String? routeName) {
   final match = _trailingUuid.firstMatch(last);
   return match?.group(1);
 }
+
+const String folderRoutePrefix = '/folder';
+
+bool isFolderRoute(String? name) {
+  if (name == null) return false;
+  return name == folderRoutePrefix || name.startsWith('$folderRoutePrefix/');
+}
+
+/// Builds a readable, bookmarkable folder URL like
+/// `/folder/haven/viper-kj/defense-<uuid>`.
+String buildFolderPath({
+  required List<String> folderNames,
+  required String folderId,
+}) {
+  if (folderNames.isEmpty) {
+    return '$folderRoutePrefix/$folderId';
+  }
+  final segments = <String>[
+    for (var i = 0; i < folderNames.length - 1; i++)
+      if (toRouteSlug(folderNames[i]).isNotEmpty) toRouteSlug(folderNames[i]),
+  ];
+  final leafSlug = toRouteSlug(folderNames.last);
+  segments.add(leafSlug.isEmpty ? folderId : '$leafSlug-$folderId');
+  return '$folderRoutePrefix/${segments.join('/')}';
+}
+
+/// Extracts the folder UUID from the trailing segment of a
+/// `/folder/.../<slug>-<uuid>` route, or `null` if absent.
+String? extractFolderIdFromRoute(String? routeName) {
+  if (!isFolderRoute(routeName) || routeName == folderRoutePrefix) {
+    return null;
+  }
+  final uri = Uri.tryParse(routeName!);
+  if (uri == null || uri.pathSegments.length < 2) return null;
+  final last = Uri.decodeComponent(uri.pathSegments.last);
+  final match = _trailingUuid.firstMatch(last);
+  return match?.group(1);
+}

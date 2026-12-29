@@ -80,6 +80,8 @@ import 'package:icarus/providers/collab/replay_capture_queue_provider.dart';
 import 'package:icarus/services/cloud_sign_out_coordinator.dart';
 import 'package:icarus/services/discord_presence_service.dart';
 import 'package:icarus/services/guarded_sign_out.dart';
+import 'package:icarus/providers/folder_provider.dart';
+import 'package:icarus/providers/library_workspace_provider.dart';
 import 'package:icarus/services/open_cloud_strategy_store.dart';
 import 'package:icarus/services/strategy_route_path.dart';
 import 'package:icarus/strategy/strategy_import_export.dart';
@@ -1144,15 +1146,35 @@ class _MyAppState extends ConsumerState<MyApp> {
           Routes.folderNavigator: (context) => const FolderNavigator(),
           Routes.settings: (context) => const SettingsTab(),
         },
-        onGenerateRoute: (settings) => isStrategyViewRoute(settings.name)
-            ? StrategyView.restoredRoute(
-                openCloudStrategyId:
-                    extractStrategyIdFromRoute(settings.name) ??
-                        ref.read(openCloudStrategyStoreProvider).read(),
-                opensEmpty: !ref.read(platformPolicyProvider).isWebBeta,
-                asked: ref.read(strategyProvider.notifier).askedByTheUserNow(),
-              )
-            : null,
+        onGenerateRoute: (settings) {
+          if (isStrategyViewRoute(settings.name)) {
+            return StrategyView.restoredRoute(
+              openCloudStrategyId: extractStrategyIdFromRoute(settings.name) ??
+                  ref.read(openCloudStrategyStoreProvider).read(),
+              opensEmpty: !ref.read(platformPolicyProvider).isWebBeta,
+              asked: ref.read(strategyProvider.notifier).askedByTheUserNow(),
+            );
+          }
+          if (isFolderRoute(settings.name)) {
+            final folderId = extractFolderIdFromRoute(settings.name);
+            if (folderId != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final folders = ref.read(folderProvider.notifier);
+                final isLocal = folders.findLocalFolderByID(folderId) != null;
+                folders.openFolder(
+                  folderId: folderId,
+                  store:
+                      isLocal ? LibraryWorkspace.local : LibraryWorkspace.cloud,
+                );
+              });
+            }
+            return MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => const FolderNavigator(),
+            );
+          }
+          return null;
+        },
         builder: (context, child) {
           return StoreWaitsGate(
             child: GlobalShortcuts(

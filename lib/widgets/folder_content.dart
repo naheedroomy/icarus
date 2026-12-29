@@ -17,6 +17,7 @@ import 'package:icarus/providers/collab/strategy_capabilities_provider.dart';
 import 'package:icarus/providers/folder_provider.dart';
 import 'package:icarus/providers/library_workspace_provider.dart';
 import 'package:icarus/services/cloud_needs_connection.dart';
+import 'package:icarus/services/web_url_sync.dart';
 import 'package:icarus/providers/pinned_items_provider.dart';
 import 'package:icarus/providers/strategy_filter_provider.dart';
 import 'package:icarus/widgets/store_waits_gate.dart';
@@ -763,6 +764,13 @@ class FolderContent extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: LibraryBreadcrumb(folder: currentFolder),
+                )
+              else if (ModalRoute.of(context)?.isCurrent ?? false)
+                Builder(
+                  builder: (_) {
+                    syncWebHashRoute('/');
+                    return const SizedBox.shrink();
+                  },
                 ),
               if (banner != null) banner,
               Expanded(
