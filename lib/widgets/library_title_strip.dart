@@ -318,7 +318,7 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
             height: _phoneControlHeight,
             onTap: () => launchUrl(
               _externalReplaysUri,
-              webOnlyWindowName: '_self',
+              webOnlyWindowName: '_blank',
             ),
           ),
         ),
