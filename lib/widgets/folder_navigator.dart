@@ -19,6 +19,8 @@ import 'package:icarus/providers/library_export_provider.dart';
 import 'package:icarus/providers/library_navigation_provider.dart';
 import 'package:icarus/providers/library_workspace_provider.dart';
 import 'package:icarus/services/cloud_needs_connection.dart';
+import 'package:icarus/services/stratdeck_publish_service.dart';
+import 'package:icarus/providers/auth_provider.dart';
 import 'package:icarus/providers/strategy_provider.dart';
 import 'package:icarus/strategy/library_export_incomplete.dart';
 import 'package:icarus/strategy/strategy_import_export.dart';
@@ -51,6 +53,7 @@ class FolderNavigator extends ConsumerStatefulWidget {
 class _FolderNavigatorState extends ConsumerState<FolderNavigator> {
   bool _warnedOnce = false;
   bool _hasPromptedUpdateDialog = false;
+  Timer? _stratdeckSyncTimer;
   final ShadContextMenuController _backgroundMenuController =
       ShadContextMenuController();
 
@@ -59,6 +62,7 @@ class _FolderNavigatorState extends ConsumerState<FolderNavigator> {
 
   @override
   void dispose() {
+    _stratdeckSyncTimer?.cancel();
     _backgroundMenuController.dispose();
     super.dispose();
   }
@@ -70,6 +74,16 @@ class _FolderNavigatorState extends ConsumerState<FolderNavigator> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       _followCloudAvailability(ref.read(isCloudWorkspaceAvailableProvider));
+      if (isStratdeckPublisherUser(ref.read(authProvider))) {
+        unawaited(ref.read(stratdeckSyncProvider.notifier).refreshStatus());
+      }
+      _stratdeckSyncTimer = Timer.periodic(
+        const Duration(seconds: 90),
+        (_) {
+          if (!mounted) return;
+          unawaited(runStratdeckAutoSyncCheck(ref));
+        },
+      );
       await untilLaunchIntroEnds(ProviderScope.containerOf(context));
       if (!mounted) return;
       if (kIsWeb) unawaited(EditorPictures.decode(context));
@@ -176,7 +190,12 @@ class _FolderNavigatorState extends ConsumerState<FolderNavigator> {
   Widget build(BuildContext context) {
     ref.listen<bool>(
       isCloudWorkspaceAvailableProvider,
-      (_, available) => _followCloudAvailability(available),
+      (_, available) {
+        _followCloudAvailability(available);
+        if (available && isStratdeckPublisherUser(ref.read(authProvider))) {
+          unawaited(ref.read(stratdeckSyncProvider.notifier).refreshStatus());
+        }
+      },
     );
     ref.listen<AsyncValue<UpdateCheckResult>>(appUpdateStatusProvider,
         (_, next) {

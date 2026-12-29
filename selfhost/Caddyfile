@@ -20,9 +20,13 @@
 		}
 	}
 
-	# Stratdeck publish bridge (Bearer-token authenticated; xeno-only in Icarus)
+	# Stratdeck publish & sync-status bridge (Bearer-token authenticated; xeno-only in Icarus)
 	handle /stratdeck-publish {
 		rewrite * /api/icarus/publish
+		reverse_proxy stratdeck-app:4178
+	}
+	handle /stratdeck-sync-status {
+		rewrite * /api/icarus/sync-status
 		reverse_proxy stratdeck-app:4178
 	}
 

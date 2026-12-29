@@ -711,6 +711,42 @@ class _FolderCardState extends ConsumerState<FolderCard>
             ),
           ),
         ],
+        if (!widget.isDemo &&
+            isStratdeckPublisherUser(ref.watch(authProvider))) ...[
+          Builder(
+            builder: (context) {
+              final syncState = ref.watch(stratdeckSyncProvider);
+              final isSyncing = syncState.syncingFolderIds.contains(_folder.id);
+              final synced = syncState.folders[_folder.id];
+              if (isSyncing) {
+                return const Padding(
+                  padding: EdgeInsets.only(left: 6),
+                  child: Tooltip(
+                    message: 'Syncing to Stratdeck…',
+                    child: SizedBox.square(
+                      dimension: 12,
+                      child: LoadingSpinner(strokeWidth: 1.5),
+                    ),
+                  ),
+                );
+              }
+              if (synced != null) {
+                return Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Tooltip(
+                    message: 'Synced to Stratdeck (${synced.visibility})',
+                    child: const Icon(
+                      LucideIcons.cloudCheck,
+                      size: 14,
+                      color: Settings.accentInk,
+                    ),
+                  ),
+                );
+              }
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
         if ((widget.data.strategyCount ?? 0) > 0 ||
             widget.data.folderCount > 0) ...[
           const SizedBox(width: 6),
@@ -907,8 +943,16 @@ class _FolderCardState extends ConsumerState<FolderCard>
       if (!widget.isDemo && isStratdeckPublisherUser(ref.watch(authProvider)))
         ShadContextMenuItem(
           key: const ValueKey('folder-card-publish-stratdeck'),
-          leading: const Icon(LucideIcons.send),
-          child: const Text('Publish to Stratdeck'),
+          leading: Icon(
+            ref.watch(stratdeckSyncProvider).folders.containsKey(_folder.id)
+                ? LucideIcons.refreshCw
+                : LucideIcons.send,
+          ),
+          child: Text(
+            ref.watch(stratdeckSyncProvider).folders.containsKey(_folder.id)
+                ? 'Sync to Stratdeck'
+                : 'Publish to Stratdeck',
+          ),
           onPressed: () {
             _closeMenus();
             if (_refusedOffline()) return;

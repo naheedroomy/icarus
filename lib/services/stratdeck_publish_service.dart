@@ -29,7 +29,7 @@ const String _compiledStratdeckPublishToken = String.fromEnvironment(
   'ICARUS_STRATDECK_PUBLISH_TOKEN',
 );
 
-/// Only user "xeno" may see or trigger Publish to Stratdeck.
+/// Only user "xeno" may see or trigger Publish / Sync to Stratdeck.
 bool isStratdeckPublisherUser(AppAuthState auth) {
   if (!auth.isAuthenticated || auth.user == null) return false;
   final user = auth.user!;
@@ -74,11 +74,126 @@ class StratdeckPublishException implements Exception {
   String toString() => message;
 }
 
+class StratdeckSyncedStrategy {
+  const StratdeckSyncedStrategy({
+    required this.revision,
+    required this.name,
+    required this.side,
+  });
+
+  final int? revision;
+  final String? name;
+  final String side;
+}
+
+class StratdeckSyncedFolder {
+  const StratdeckSyncedFolder({
+    required this.categoryId,
+    required this.folderName,
+    required this.visibility,
+    required this.strategies,
+  });
+
+  final String categoryId;
+  final String folderName;
+  final String visibility;
+  final Map<String, StratdeckSyncedStrategy> strategies;
+}
+
+class StratdeckSyncState {
+  const StratdeckSyncState({
+    this.folders = const {},
+    this.syncingFolderIds = const {},
+  });
+
+  final Map<String, StratdeckSyncedFolder> folders;
+  final Set<String> syncingFolderIds;
+
+  StratdeckSyncState copyWith({
+    Map<String, StratdeckSyncedFolder>? folders,
+    Set<String>? syncingFolderIds,
+  }) =>
+      StratdeckSyncState(
+        folders: folders ?? this.folders,
+        syncingFolderIds: syncingFolderIds ?? this.syncingFolderIds,
+      );
+}
+
+final stratdeckSyncProvider =
+    NotifierProvider<StratdeckSyncNotifier, StratdeckSyncState>(
+  StratdeckSyncNotifier.new,
+);
+
+class StratdeckSyncNotifier extends Notifier<StratdeckSyncState> {
+  @override
+  StratdeckSyncState build() => const StratdeckSyncState();
+
+  Future<Map<String, StratdeckSyncedFolder>> refreshStatus() async {
+    final token = _compiledStratdeckPublishToken.trim();
+    if (token.isEmpty) return state.folders;
+    try {
+      final uri = resolveStratdeckSyncStatusUri();
+      final response = await http.get(
+        uri,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return state.folders;
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return state.folders;
+      final rawFolders = decoded['folders'];
+      if (rawFolders is! Map<String, dynamic>) return state.folders;
+
+      final parsed = <String, StratdeckSyncedFolder>{};
+      for (final entry in rawFolders.entries) {
+        final v = entry.value;
+        if (v is! Map<String, dynamic>) continue;
+        final rawStrats = v['strategies'];
+        final strats = <String, StratdeckSyncedStrategy>{};
+        if (rawStrats is Map<String, dynamic>) {
+          for (final se in rawStrats.entries) {
+            final sv = se.value;
+            if (sv is! Map<String, dynamic>) continue;
+            strats[se.key] = StratdeckSyncedStrategy(
+              revision: sv['revision'] is int ? sv['revision'] as int : null,
+              name: sv['name'] as String?,
+              side: (sv['side'] as String?) ?? 'attack',
+            );
+          }
+        }
+        parsed[entry.key] = StratdeckSyncedFolder(
+          categoryId: (v['categoryId'] as String?) ?? '',
+          folderName: (v['folderName'] as String?) ?? '',
+          visibility: (v['visibility'] as String?) ?? 'private',
+          strategies: strats,
+        );
+      }
+      state = state.copyWith(folders: parsed);
+      return parsed;
+    } catch (_) {
+      return state.folders;
+    }
+  }
+
+  void markSyncing(String folderId, bool syncing) {
+    final next = {...state.syncingFolderIds};
+    if (syncing) {
+      next.add(folderId);
+    } else {
+      next.remove(folderId);
+    }
+    state = state.copyWith(syncingFolderIds: next);
+  }
+}
+
 class StratdeckPublishResult {
   const StratdeckPublishResult({
     required this.categoryId,
     required this.visibility,
     required this.publishedCount,
+    this.removedCount = 0,
+    this.upToDate = false,
     required this.discordSynced,
     this.discordError,
   });
@@ -86,6 +201,8 @@ class StratdeckPublishResult {
   final String categoryId;
   final String visibility;
   final int publishedCount;
+  final int removedCount;
+  final bool upToDate;
   final bool discordSynced;
   final String? discordError;
 }
@@ -107,11 +224,25 @@ Uri resolveStratdeckPublishUri({String? overrideUrl}) {
   return Uri.parse('https://icarus.xenohass.work/stratdeck-publish');
 }
 
+Uri resolveStratdeckSyncStatusUri({String? overridePublishUrl}) {
+  final publishUri = resolveStratdeckPublishUri(overrideUrl: overridePublishUrl);
+  if (publishUri.path.endsWith('/stratdeck-publish')) {
+    return publishUri.replace(
+      path: publishUri.path.replaceFirst(
+        RegExp(r'/stratdeck-publish$'),
+        '/stratdeck-sync-status',
+      ),
+    );
+  }
+  return publishUri.resolve('/stratdeck-sync-status');
+}
+
 Future<StratdeckPublishResult> publishFolderToStratdeck(
   WidgetRef ref, {
   required Folder folder,
   required LibraryWorkspace store,
   required void Function(String status) onProgress,
+  StratdeckSyncedFolder? existingSync,
   bool Function()? isCancelled,
   String? publishUrlOverride,
   String? publishTokenOverride,
@@ -134,6 +265,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     String name,
     String side,
     int position,
+    int? revision,
     bool isCloud,
   })>[];
 
@@ -156,9 +288,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
       if (cancelled()) {
         throw const StratdeckPublishException('Publish cancelled.');
       }
-      final strategies = await repo.fetchStrategiesForFolder(
-        sub.folder.id,
-      );
+      final strategies = await repo.fetchStrategiesForFolder(sub.folder.id);
       strategies.sort(
         (a, b) => a.strategy.name
             .toLowerCase()
@@ -171,6 +301,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
           name: s.strategy.name,
           side: sub.side,
           position: i,
+          revision: s.revision,
           isCloud: true,
         ));
       }
@@ -201,6 +332,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
           name: s.name,
           side: sub.side,
           position: i,
+          revision: s.lastEdited.millisecondsSinceEpoch,
           isCloud: false,
         ));
       }
@@ -213,15 +345,53 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     );
   }
 
+  final allStrategyIds = [for (final t in targets) t.strategyId];
+
+  // Incremental delta check: only render & upload strategies whose revision, name, or side changed!
+  final changedTargets = existingSync == null
+      ? targets
+      : [
+          for (final t in targets)
+            if (existingSync.strategies[t.strategyId] case final prev?)
+              if (prev.revision == null ||
+                  prev.revision != t.revision ||
+                  prev.name != t.name ||
+                  prev.side != t.side)
+                t
+              else
+                ...const []
+            else
+              t,
+        ];
+
+  final hasRemovedStrategies = existingSync != null &&
+      existingSync.strategies.keys.any((id) => !allStrategyIds.contains(id));
+  final folderRenamed =
+      existingSync != null && existingSync.folderName != folder.name;
+
+  if (existingSync != null &&
+      changedTargets.isEmpty &&
+      !hasRemovedStrategies &&
+      !folderRenamed) {
+    return StratdeckPublishResult(
+      categoryId: existingSync.categoryId,
+      visibility: existingSync.visibility,
+      publishedCount: 0,
+      removedCount: 0,
+      upToDate: true,
+      discordSynced: true,
+    );
+  }
+
   final payloadStrategies = <Map<String, dynamic>>[];
 
-  for (var idx = 0; idx < targets.length; idx++) {
+  for (var idx = 0; idx < changedTargets.length; idx++) {
     if (cancelled()) {
       throw const StratdeckPublishException('Publish cancelled.');
     }
-    final target = targets[idx];
+    final target = changedTargets[idx];
     onProgress(
-      'Rendering "${target.name}" (${idx + 1}/${targets.length})…',
+      'Rendering "${target.name}" (${idx + 1}/${changedTargets.length})…',
     );
 
     final StrategyData strategyData;
@@ -234,8 +404,9 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
           StrategyImportExportService.strategyDataFromRemoteSnapshot(snapshot);
       assetsById = snapshot.assetsById;
     } else {
-      final saved =
-          await ref.read(localLibraryViewProvider).readStrategy(target.strategyId);
+      final saved = await ref
+          .read(localLibraryViewProvider)
+          .readStrategy(target.strategyId);
       if (saved == null) continue;
       strategyData = saved;
       assetsById = const <String, RemoteImageAsset>{};
@@ -290,7 +461,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
         transparentBackground: false,
         onPage: (pageNum, total) {
           onProgress(
-            'Rendering "${target.name}" (${idx + 1}/${targets.length}) — '
+            'Rendering "${target.name}" (${idx + 1}/${changedTargets.length}) — '
             'page $pageNum/$total…',
           );
         },
@@ -302,6 +473,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
         'name': target.name,
         'side': target.side,
         'position': target.position,
+        if (target.revision != null) 'revision': target.revision,
         'pages': [
           for (final shot in shots)
             {
@@ -318,13 +490,10 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     }
   }
 
-  if (payloadStrategies.isEmpty) {
-    throw const StratdeckPublishException(
-      'No renderable pages were found in the Attack or Defense subfolders.',
-    );
-  }
-
-  onProgress('Uploading ${payloadStrategies.length} strategies to Stratdeck…');
+  onProgress(
+    'Uploading ${payloadStrategies.length} updated '
+    '${payloadStrategies.length == 1 ? 'strategy' : 'strategies'} to Stratdeck…',
+  );
 
   final response = await http.post(
     endpoint,
@@ -335,6 +504,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     body: jsonEncode({
       'folderId': folder.id,
       'folderName': folder.name,
+      'allStrategyIds': allStrategyIds,
       'strategies': payloadStrategies,
     }),
   );
@@ -356,6 +526,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     visibility: (decoded?['visibility'] as String?) ?? 'private',
     publishedCount:
         (decoded?['publishedCount'] as int?) ?? payloadStrategies.length,
+    removedCount: (decoded?['removedCount'] as int?) ?? 0,
     discordSynced: (decoded?['discordSynced'] as bool?) ?? false,
     discordError: decoded?['discordError'] as String?,
   );
@@ -363,63 +534,122 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
 
 final Set<String> _activeStratdeckPublishes = <String>{};
 
-/// Runs [publishFolderToStratdeck] in the background without blocking the UI,
-/// reporting status via non-blocking toasts.
+/// Runs an incremental [publishFolderToStratdeck] in the background without
+/// blocking the UI, reporting status via non-blocking toasts.
 void startBackgroundStratdeckPublish(
   WidgetRef ref, {
   required Folder folder,
   required LibraryWorkspace store,
+  bool silentIfUpToDate = false,
 }) {
   if (_activeStratdeckPublishes.contains(folder.id)) {
-    Settings.showToast(
-      message: 'Already publishing "${folder.name}" to Stratdeck…',
-      backgroundColor: Settings.tacticalVioletTheme.secondary,
-    );
+    if (!silentIfUpToDate) {
+      Settings.showToast(
+        message: 'Already syncing "${folder.name}" to Stratdeck…',
+        backgroundColor: Settings.tacticalVioletTheme.secondary,
+      );
+    }
     return;
   }
 
   _activeStratdeckPublishes.add(folder.id);
-  final progressToast = Settings.showToast(
-    message: 'Publishing "${folder.name}" to Stratdeck…',
-    backgroundColor: Settings.tacticalVioletTheme.primary,
-    autoCloseDuration: null,
-  );
+  final syncNotifier = ref.read(stratdeckSyncProvider.notifier);
+  syncNotifier.markSyncing(folder.id, true);
+
+  final progressToast = silentIfUpToDate
+      ? null
+      : Settings.showToast(
+          message: 'Syncing "${folder.name}" to Stratdeck…',
+          backgroundColor: Settings.tacticalVioletTheme.primary,
+          autoCloseDuration: null,
+        );
 
   unawaited(() async {
     try {
+      final syncedFolders = await syncNotifier.refreshStatus();
+      final existingSync = syncedFolders[folder.id];
       final result = await publishFolderToStratdeck(
         ref,
         folder: folder,
         store: store,
+        existingSync: existingSync,
         onProgress: (_) {},
       );
-      Settings.dismissToast(progressToast);
-      final countLabel =
-          '${result.publishedCount} ${result.publishedCount == 1 ? 'strategy' : 'strategies'}';
+      if (progressToast != null) Settings.dismissToast(progressToast);
+      if (result.upToDate) {
+        if (!silentIfUpToDate) {
+          Settings.showToast(
+            message: '"${folder.name}" is already up to date on Stratdeck.',
+            backgroundColor: Settings.tacticalVioletTheme.secondary,
+            autoCloseDuration: const Duration(seconds: 3),
+          );
+        }
+        return;
+      }
+      await syncNotifier.refreshStatus();
+      final parts = <String>[];
+      if (result.publishedCount > 0) {
+        parts.add(
+          'updated ${result.publishedCount} '
+          '${result.publishedCount == 1 ? 'strategy' : 'strategies'}',
+        );
+      }
+      if (result.removedCount > 0) {
+        parts.add('removed ${result.removedCount}');
+      }
+      final summary = parts.isEmpty ? 'synced' : parts.join(', ');
       if (result.discordError != null) {
         Settings.showToast(
           message:
-              'Published $countLabel to Stratdeck, but Discord sync failed: ${result.discordError}',
+              'Stratdeck $summary, but Discord sync failed: ${result.discordError}',
           backgroundColor: Settings.tacticalVioletTheme.destructive,
           autoCloseDuration: const Duration(seconds: 6),
         );
       } else {
         Settings.showToast(
           message:
-              'Published $countLabel from "${folder.name}" to Stratdeck (${result.visibility}).',
+              'Stratdeck: $summary in "${folder.name}" (${result.visibility}).',
           backgroundColor: Settings.allyBGColor,
           autoCloseDuration: const Duration(seconds: 4),
         );
       }
     } catch (err) {
-      Settings.dismissToast(progressToast);
-      Settings.showToast(
-        message: 'Stratdeck publish failed: $err',
-        backgroundColor: Settings.tacticalVioletTheme.destructive,
-        autoCloseDuration: const Duration(seconds: 6),
-      );
+      if (progressToast != null) Settings.dismissToast(progressToast);
+      if (!silentIfUpToDate) {
+        Settings.showToast(
+          message: 'Stratdeck sync failed: $err',
+          backgroundColor: Settings.tacticalVioletTheme.destructive,
+          autoCloseDuration: const Duration(seconds: 6),
+        );
+      }
     } finally {
       _activeStratdeckPublishes.remove(folder.id);
+      syncNotifier.markSyncing(folder.id, false);
     }
   }());
+}
+
+/// Checks all Stratdeck-linked cloud folders for changes and syncs only
+/// modified strategies silently in the background.
+Future<void> runStratdeckAutoSyncCheck(WidgetRef ref) async {
+  if (!isStratdeckPublisherUser(ref.read(authProvider))) return;
+  if (_compiledStratdeckPublishToken.trim().isEmpty) return;
+
+  final syncNotifier = ref.read(stratdeckSyncProvider.notifier);
+  final syncedFolders = await syncNotifier.refreshStatus();
+  if (syncedFolders.isEmpty) return;
+
+  final cloudFolders = ref.read(cloudAllFoldersProvider).valueOrNull;
+  if (cloudFolders == null || cloudFolders.isEmpty) return;
+
+  for (final entry in cloudFolders) {
+    if (!syncedFolders.containsKey(entry.folder.id)) continue;
+    if (_activeStratdeckPublishes.contains(entry.folder.id)) continue;
+    startBackgroundStratdeckPublish(
+      ref,
+      folder: entry.folder,
+      store: LibraryWorkspace.cloud,
+      silentIfUpToDate: true,
+    );
+  }
 }
