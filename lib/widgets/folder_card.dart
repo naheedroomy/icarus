@@ -13,7 +13,6 @@ import 'package:icarus/providers/folder_provider.dart';
 import 'package:icarus/services/stratdeck_publish_service.dart';
 import 'package:icarus/widgets/context_menu_region.dart';
 import 'package:icarus/widgets/dialogs/share_links_dialog.dart';
-import 'package:icarus/widgets/dialogs/stratdeck_publish_dialog.dart';
 import 'package:icarus/strategy/strategy_page_models.dart';
 import 'package:icarus/providers/collab/remote_library_provider.dart';
 import 'package:icarus/providers/library_export_provider.dart';
@@ -913,8 +912,8 @@ class _FolderCardState extends ConsumerState<FolderCard>
           onPressed: () {
             _closeMenus();
             if (_refusedOffline()) return;
-            showStratdeckPublishDialog(
-              context,
+            startBackgroundStratdeckPublish(
+              ref,
               folder: _folder,
               store: widget.store,
             );

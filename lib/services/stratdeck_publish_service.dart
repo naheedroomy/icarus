@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -6,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:icarus/collab/collab_models.dart';
 import 'package:icarus/collab/convex_strategy_repository.dart';
 import 'package:icarus/const/placed_media_dimensions.dart';
+import 'package:icarus/const/settings.dart';
 import 'package:icarus/providers/auth_provider.dart';
 import 'package:icarus/providers/collab/cloud_media_cache_provider.dart';
 import 'package:icarus/providers/collab/remote_library_provider.dart';
@@ -357,4 +359,67 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     discordSynced: (decoded?['discordSynced'] as bool?) ?? false,
     discordError: decoded?['discordError'] as String?,
   );
+}
+
+final Set<String> _activeStratdeckPublishes = <String>{};
+
+/// Runs [publishFolderToStratdeck] in the background without blocking the UI,
+/// reporting status via non-blocking toasts.
+void startBackgroundStratdeckPublish(
+  WidgetRef ref, {
+  required Folder folder,
+  required LibraryWorkspace store,
+}) {
+  if (_activeStratdeckPublishes.contains(folder.id)) {
+    Settings.showToast(
+      message: 'Already publishing "${folder.name}" to Stratdeck…',
+      backgroundColor: Settings.tacticalVioletTheme.secondary,
+    );
+    return;
+  }
+
+  _activeStratdeckPublishes.add(folder.id);
+  final progressToast = Settings.showToast(
+    message: 'Publishing "${folder.name}" to Stratdeck…',
+    backgroundColor: Settings.tacticalVioletTheme.primary,
+    autoCloseDuration: null,
+  );
+
+  unawaited(() async {
+    try {
+      final result = await publishFolderToStratdeck(
+        ref,
+        folder: folder,
+        store: store,
+        onProgress: (_) {},
+      );
+      Settings.dismissToast(progressToast);
+      final countLabel =
+          '${result.publishedCount} ${result.publishedCount == 1 ? 'strategy' : 'strategies'}';
+      if (result.discordError != null) {
+        Settings.showToast(
+          message:
+              'Published $countLabel to Stratdeck, but Discord sync failed: ${result.discordError}',
+          backgroundColor: Settings.tacticalVioletTheme.destructive,
+          autoCloseDuration: const Duration(seconds: 6),
+        );
+      } else {
+        Settings.showToast(
+          message:
+              'Published $countLabel from "${folder.name}" to Stratdeck (${result.visibility}).',
+          backgroundColor: Settings.allyBGColor,
+          autoCloseDuration: const Duration(seconds: 4),
+        );
+      }
+    } catch (err) {
+      Settings.dismissToast(progressToast);
+      Settings.showToast(
+        message: 'Stratdeck publish failed: $err',
+        backgroundColor: Settings.tacticalVioletTheme.destructive,
+        autoCloseDuration: const Duration(seconds: 6),
+      );
+    } finally {
+      _activeStratdeckPublishes.remove(folder.id);
+    }
+  }());
 }
