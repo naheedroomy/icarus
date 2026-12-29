@@ -7,6 +7,7 @@ import 'package:icarus/const/maps.dart';
 import 'package:icarus/const/placed_classes.dart';
 import 'package:icarus/const/settings.dart';
 import 'package:icarus/const/shortcut_info.dart';
+import 'package:icarus/const/transition_data.dart';
 import 'package:icarus/const/utilities.dart';
 import 'package:icarus/interactive_map.dart';
 import 'package:icarus/l10n/l10n.dart';
@@ -26,11 +27,14 @@ import 'package:icarus/providers/utility_provider.dart';
 import 'package:icarus/strategy/strategy_page_models.dart';
 import 'package:icarus/widgets/canvas_paste.dart';
 import 'package:icarus/widgets/cloud_sync_button.dart';
+import 'package:icarus/widgets/draggable_widgets/ability/ability_look.dart';
+import 'package:icarus/widgets/draggable_widgets/ability/inactive_ability_trace.dart';
 import 'package:icarus/widgets/editor_input_gate.dart';
 import 'package:icarus/widgets/editor_toolbar.dart';
 import 'package:icarus/widgets/press_scale.dart';
 import 'package:icarus/widgets/rotate_helpers.dart';
 import 'package:icarus/widgets/sidebar_widgets/ability_bar.dart';
+import 'package:icarus/widgets/sidebar_widgets/remove_agent_util.dart';
 import 'package:icarus/widgets/store_page_loading.dart';
 import 'package:icarus/widgets/strategy_edit_boundary.dart';
 import 'package:icarus/widgets/strategy_save_icon_button.dart';
@@ -479,10 +483,23 @@ class _TouchStrategyEditorState extends ConsumerState<TouchStrategyEditor> {
     final abilities = SizedBox(
       height: beside ? 56 : 48,
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (kit != null)
+        if (kit != null) ...[
           for (final ability in kit.abilities)
-            Expanded(child: abilityButton(ability))
-        else
+            Expanded(child: abilityButton(ability)),
+          SizedBox(
+            width: 44,
+            child: _Button(
+              key: ValueKey('touch-remove-agent-${kit.type.name}'),
+              label: 'Remove ${kit.name} & utility',
+              onTap: () => showRemoveAgentAndUtilDialog(context, ref, kit),
+              child: Icon(
+                LucideIcons.trash2,
+                size: 18,
+                color: theme.destructive,
+              ),
+            ),
+          ),
+        ] else
           Expanded(
               child: Center(
                   child: Text(l.touchSelect,
@@ -578,10 +595,13 @@ class _TouchStrategyEditorState extends ConsumerState<TouchStrategyEditor> {
     if (item == null) return [];
     final id = item.id;
     DeleteTargetType? rotation;
-    if (item.kind == SelectableKind.ability &&
-        ref
+    final selectedAbility = item.kind == SelectableKind.ability
+        ? ref
             .watch(abilityProvider)
-            .any((a) => a.id == id && abilityShowsRotation(a)))
+            .where((a) => a.id == id)
+            .firstOrNull
+        : null;
+    if (selectedAbility != null && abilityShowsRotation(selectedAbility))
       rotation = DeleteTargetType.ability;
     if (item.kind == SelectableKind.utility &&
         ref.watch(utilityProvider).any((u) =>
@@ -590,11 +610,38 @@ class _TouchStrategyEditorState extends ConsumerState<TouchStrategyEditor> {
             !u.isFullCircleCone)) rotation = DeleteTargetType.utility;
     final agent = ref.watch(agentProvider).where((a) => a.id == id).firstOrNull;
     if (agent is PlacedViewConeAgent) rotation = DeleteTargetType.agent;
+    final strategyNotifier = ref.read(strategyProvider.notifier);
+    final canCopyToPages =
+        strategyNotifier.copyDirectionsForPlacedWidget(id).isNotEmpty ||
+            strategyNotifier.followingPageCountForPlacedWidget(id) > 0;
     void rotate(bool clockwise) =>
         rotateItem(ref, rotation!, id, clockwise: clockwise);
     return [
       _icon(l.commonDelete, LucideIcons.trash2,
           ref.read(canvasSelectionProvider.notifier).deleteSelected),
+      if (canCopyToPages)
+        _icon(
+          'Copy to pages',
+          LucideIcons.copy,
+          () => _showCopyToPagesDialog(
+            context,
+            ref,
+            item: item,
+            agent: agent,
+          ),
+        ),
+      if (selectedAbility != null &&
+          supportsAbilityInactiveState(selectedAbility.data.abilityData))
+        _icon(
+          selectedAbility.visualState.showRangeFill
+              ? 'Deactivate'
+              : 'Activate',
+          selectedAbility.visualState.showRangeFill
+              ? LucideIcons.eye
+              : LucideIcons.eyeOff,
+          () => toggleAbilityActiveState(ref, id: id),
+          active: selectedAbility.visualState.showRangeFill,
+        ),
       if (agent is PlacedAgent || agent is PlacedViewConeAgent)
         _icon(l.captionCardVisionConeName, LucideIcons.scanEye, () {
           final notifier = ref.read(agentProvider.notifier);

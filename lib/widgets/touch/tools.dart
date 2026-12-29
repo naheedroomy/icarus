@@ -305,6 +305,15 @@ class _ToolsPanel extends StatelessWidget {
                     utility(UtilityType.spike, l.gameSpike, Text(l.gameSpike))),
             Expanded(
                 child: _Button(
+                    label: 'Caution',
+                    active: pending is CautionPlacement,
+                    onTap: () => onArm(pending is CautionPlacement
+                        ? null
+                        : const CautionPlacement()),
+                    child: Image.asset('assets/caution.png',
+                        width: 24, height: 24))),
+            Expanded(
+                child: _Button(
                     label: l.sidebarAddTextTooltip,
                     active: pending is TextPlacement,
                     onTap: () async {
@@ -353,6 +362,118 @@ class _ToolsPanel extends StatelessWidget {
           ]),
         ]);
   }
+}
+
+Future<void> _showCopyToPagesDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required SelectedItem item,
+  PlacedAgentNode? agent,
+}) async {
+  final notifier = ref.read(strategyProvider.notifier);
+  final l10n = ref.read(l10nProvider);
+  final directions = notifier.copyDirectionsForPlacedWidget(item.id);
+  final followingCount = notifier.followingPageCountForPlacedWidget(item.id);
+  if (directions.isEmpty && followingCount < 1) return;
+
+  Future<void> runCopy(
+    Future<PageCopyResult> Function() action, {
+    required String alreadyThereMessage,
+  }) async {
+    final result = await action();
+    if (result == PageCopyResult.alreadyThere) {
+      Settings.showToast(
+        message: alreadyThereMessage,
+        backgroundColor: Settings.tacticalVioletTheme.primary,
+      );
+    }
+  }
+
+  await showShadDialog<void>(
+    context: context,
+    builder: (ctx) => ShadDialog(
+      actionsPinned: false,
+      title: const Text('Copy to pages'),
+      actions: [
+        ShadButton.outline(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(ctx.l10n.commonCancel),
+        ),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (directions.contains(PageTransitionDirection.backward))
+            ShadButton.outline(
+              leading: const Icon(LucideIcons.arrowUp, size: 16),
+              onPressed: () {
+                Navigator.pop(ctx);
+                runCopy(
+                  () => notifier.copyPlacedWidgetToAdjacentPage(
+                    widgetId: item.id,
+                    direction: PageTransitionDirection.backward,
+                  ),
+                  alreadyThereMessage: l10n.canvasItemPreviousPageAlreadyHasIt,
+                );
+              },
+              child: Text(l10n.canvasItemCopyToPreviousPage),
+            ),
+          if (directions.contains(PageTransitionDirection.forward))
+            ShadButton.outline(
+              leading: const Icon(LucideIcons.arrowDown, size: 16),
+              onPressed: () {
+                Navigator.pop(ctx);
+                runCopy(
+                  () => notifier.copyPlacedWidgetToAdjacentPage(
+                    widgetId: item.id,
+                    direction: PageTransitionDirection.forward,
+                  ),
+                  alreadyThereMessage: l10n.canvasItemNextPageAlreadyHasIt,
+                );
+              },
+              child: Text(l10n.canvasItemCopyToNextPage),
+            ),
+          if (followingCount > 1)
+            ShadButton.outline(
+              leading: const Icon(LucideIcons.chevronsDown, size: 16),
+              onPressed: () {
+                Navigator.pop(ctx);
+                runCopy(
+                  () => notifier.copyPlacedWidgetToFollowingPages(
+                    widgetId: item.id,
+                  ),
+                  alreadyThereMessage:
+                      'All following pages already have this item.',
+                );
+              },
+              child: const Text('Copy to all following pages'),
+            ),
+          if (agent != null && followingCount >= 1)
+            ShadButton.outline(
+              leading: const Icon(LucideIcons.chevronsDown, size: 16),
+              onPressed: () {
+                Navigator.pop(ctx);
+                runCopy(
+                  () => notifier.copyAgentAndUtilToFollowingPages(
+                    agentWidgetId: item.id,
+                    agentType: agent.type,
+                  ),
+                  alreadyThereMessage: followingCount == 1
+                      ? 'Next page already has this agent & utility.'
+                      : 'All following pages already have this agent & utility.',
+                );
+              },
+              child: Text(
+                followingCount == 1
+                    ? 'Copy agent & utility to next page'
+                    : 'Copy agent & utility to all following pages',
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 Future<String?> _editText(BuildContext context, String initial) {

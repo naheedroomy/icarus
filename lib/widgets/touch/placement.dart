@@ -106,3 +106,29 @@ class TextPlacement extends TouchPlacement {
     return (kind: SelectableKind.text, id: text.id);
   }
 }
+
+class CautionPlacement extends TouchPlacement {
+  const CautionPlacement() : super('Caution');
+
+  static const double defaultDiameter = 5.0;
+
+  @override
+  SelectedItem place(WidgetRef ref, Offset point) {
+    final scale = Maps.mapScale[ref.read(mapProvider).currentMap]!;
+    final utility = PlacedUtility(
+      id: const Uuid().v4(),
+      type: UtilityType.customCircle,
+      position: Offset.zero,
+      customDiameter: defaultDiameter,
+      customColorValue: 0xFFEF4444,
+      customOpacityPercent: 100,
+      isZone: true,
+    );
+    utility.position = point -
+        CoordinateSystem.virtualToWorld(
+          storedUtilityAnchor(utility: utility, mapScale: scale),
+        );
+    ref.read(utilityProvider.notifier).addUtility(utility);
+    return (kind: SelectableKind.utility, id: utility.id);
+  }
+}
