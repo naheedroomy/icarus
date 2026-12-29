@@ -4,7 +4,66 @@ import 'package:flutter/material.dart';
 
 const abilityStateTransitionDuration = Duration(milliseconds: 180);
 
-Color abilityWallDisplayColor(Color color) => color.withAlpha(100);
+/// 60% opacity for active wall bodies (Viper Toxic Screen, Phoenix Blaze).
+Color abilityWallDisplayColor(Color color) => color.withAlpha(153);
+
+const ColorFilter inactiveIconGrayscaleFilter = ColorFilter.matrix(<double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0, 0, 0, 1, 0,
+]);
+
+/// Compact upright uppercase status pill (`WALL UP` / `WALL DOWN`, `ORB UP` /
+/// `ORB DOWN`) tucked beneath the centered icon for toggleable abilities.
+class AbilityStatePill extends StatelessWidget {
+  const AbilityStatePill({
+    super.key,
+    required this.label,
+    required this.isUp,
+    required this.accentColor,
+    this.fontSize = 8,
+  });
+
+  final String label;
+  final bool isUp;
+  final Color accentColor;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = isUp
+        ? accentColor.withAlpha(200)
+        : Colors.white.withAlpha(75);
+    final textColor = isUp ? accentColor : Colors.white.withAlpha(170);
+    return IgnorePointer(
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: fontSize * 0.55,
+          vertical: fontSize * 0.2,
+        ),
+        decoration: BoxDecoration(
+          color: const Color(0xCC09090B),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: borderColor, width: 0.8),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            color: textColor,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+            height: 1.1,
+            decoration: TextDecoration.none,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class InactiveCircleAbilityTrace extends StatelessWidget {
   const InactiveCircleAbilityTrace({super.key, required this.color});
@@ -100,6 +159,24 @@ class InactiveWallAbilityTracePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     _drawDashedPath(canvas, path, tracePaint);
+
+    // Small emitter canister dots along the wall (Valorant minimap style).
+    final dotFill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    final dotRim = Paint()
+      ..color = const Color(0xCC09090B)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    const emitterSpacing = 32.0;
+    const emitterRadius = 2.6;
+    for (double y = emitterSpacing * 0.5;
+        y < size.height - emitterRadius;
+        y += emitterSpacing) {
+      final center = Offset(size.width / 2, y);
+      canvas.drawCircle(center, emitterRadius, dotFill);
+      canvas.drawCircle(center, emitterRadius, dotRim);
+    }
   }
 
   @override

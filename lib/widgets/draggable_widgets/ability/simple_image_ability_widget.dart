@@ -50,18 +50,40 @@ class SimpleImageAbilityWidget extends ConsumerWidget {
     final isActive =
         !supportsInactiveState || (visualState?.showRangeFill ?? true);
     final angle = rotation ?? 0;
+    // Smoke WebP art has ~60-70% alpha baked in. Above 70%, boost the alpha
+    // channel via ColorFilter so 100% renders fully opaque while transparent
+    // corners stay transparent; below 70%, fade opacity smoothly down.
+    final double alphaGain = smokeOpacity >= 0.70
+        ? 1.0 + ((smokeOpacity - 0.70) / 0.30) * 1.5
+        : 1.0;
+    final double activeOpacity = smokeOpacity >= 0.70
+        ? rangeOpacity
+        : rangeOpacity * (smokeOpacity / 0.70);
+    final Widget smokeArt = alphaGain > 1.001
+        ? ColorFiltered(
+            colorFilter: ColorFilter.matrix(<double>[
+              1, 0, 0, 0, 0,
+              0, 1, 0, 0, 0,
+              0, 0, 1, 0, 0,
+              0, 0, 0, alphaGain, 0,
+            ]),
+            child: Image.asset(imagePath),
+          )
+        : Image.asset(imagePath);
+
     final image = SizedBox(
       width: coordinateSystem.scale(size),
       height: coordinateSystem.scale(size),
       child: Stack(
         fit: StackFit.expand,
+        clipBehavior: Clip.none,
         children: [
           AnimatedOpacity(
             key: const ValueKey('image-ability-active-layer'),
-            opacity: isActive ? rangeOpacity * smokeOpacity : 0,
+            opacity: isActive ? activeOpacity : 0,
             duration: abilityStateTransitionDuration,
             curve: Settings.easeOut,
-            child: Image.asset(imagePath),
+            child: smokeArt,
           ),
           if (supportsInactiveState)
             AnimatedOpacity(
@@ -84,6 +106,21 @@ class SimpleImageAbilityWidget extends ConsumerWidget {
               ),
             ),
           ),
+          if (supportsInactiveState)
+            Center(
+              child: Transform.translate(
+                offset: Offset(0, coordinateSystem.scale(11)),
+                child: Transform.rotate(
+                  angle: -angle,
+                  child: AbilityStatePill(
+                    label: isActive ? 'ORB UP' : 'ORB DOWN',
+                    isUp: isActive,
+                    accentColor: inactiveTraceColor!,
+                    fontSize: coordinateSystem.scale(7.5).clamp(6.5, 11.0),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

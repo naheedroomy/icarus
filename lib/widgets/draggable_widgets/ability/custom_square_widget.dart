@@ -166,22 +166,56 @@ class CustomSquareWidget extends ConsumerWidget {
               ),
             ),
           Positioned(
-            top: isWall
+            top: (isWall && !supportsInactiveState)
                 ? null
                 : resizeButtonOffset + (scaledHeight - scaledAbilitySize) / 2,
-            bottom: isWall ? 0 : null,
+            bottom: (isWall && !supportsInactiveState) ? 0 : null,
             left: (scaledWidth / 2) - (scaledAbilitySize / 2),
             child: Transform.rotate(
               angle: -(rotation ?? 0),
               alignment: Alignment.center,
-              child: AbilityWidget(
-                forcedAbilitySize: forcedAbilitySize,
-                landingId: landingId,
-                iconPath: iconPath,
-                id: id,
-                isAlly: isAlly,
-                watchMouse: watchMouse,
-                contextMenuItems: contextMenuItems,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  Opacity(
+                    opacity: (isWall && supportsInactiveState && !showRangeFill)
+                        ? 0.55
+                        : 1.0,
+                    child: (isWall && supportsInactiveState && !showRangeFill)
+                        ? ColorFiltered(
+                            colorFilter: inactiveIconGrayscaleFilter,
+                            child: AbilityWidget(
+                              forcedAbilitySize: forcedAbilitySize,
+                              landingId: landingId,
+                              iconPath: iconPath,
+                              id: id,
+                              isAlly: isAlly,
+                              watchMouse: watchMouse,
+                              contextMenuItems: contextMenuItems,
+                            ),
+                          )
+                        : AbilityWidget(
+                            forcedAbilitySize: forcedAbilitySize,
+                            landingId: landingId,
+                            iconPath: iconPath,
+                            id: id,
+                            isAlly: isAlly,
+                            watchMouse: watchMouse,
+                            contextMenuItems: contextMenuItems,
+                          ),
+                  ),
+                  if (isWall && supportsInactiveState)
+                    Positioned(
+                      top: scaledAbilitySize + coordinateSystem.scale(3),
+                      child: AbilityStatePill(
+                        label: showRangeFill ? 'WALL UP' : 'WALL DOWN',
+                        isUp: showRangeFill,
+                        accentColor: color,
+                        fontSize: coordinateSystem.scale(7.5).clamp(6.5, 11.0),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
