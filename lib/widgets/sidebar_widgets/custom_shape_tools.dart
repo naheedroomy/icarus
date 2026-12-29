@@ -21,7 +21,7 @@ import 'package:icarus/widgets/draggable_widgets/zoom_transform.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:uuid/uuid.dart';
 
-enum _CustomShapeKind { circle, rectangle, zone }
+enum _CustomShapeKind { circle, rectangle, zone, caution }
 
 class CustomShapeTools extends ConsumerStatefulWidget {
   const CustomShapeTools({super.key});
@@ -32,17 +32,23 @@ class CustomShapeTools extends ConsumerStatefulWidget {
 
 class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
   static const double _defaultCircleDiameterMeters = 10;
+  static const double _defaultCautionSizeMeters = 5;
   static const double _defaultRectangleWidthMeters = 6;
   static const double _defaultRectangleLengthMeters = 12;
   static const int _defaultOpacityPercent = 30;
+  static const int _defaultCautionOpacityPercent = 100;
   static const int _defaultColorValue = 0xFF22C55E;
+  static const int _defaultCautionColorValue = 0xFFEF4444;
 
   _CustomShapeKind _shape = _CustomShapeKind.circle;
   double _diameterMeters = _defaultCircleDiameterMeters;
+  double _cautionSizeMeters = _defaultCautionSizeMeters;
   double _rectWidthMeters = _defaultRectangleWidthMeters;
   double _rectLengthMeters = _defaultRectangleLengthMeters;
   int _opacityPercent = _defaultOpacityPercent;
+  int _cautionOpacityPercent = _defaultCautionOpacityPercent;
   Color _selectedColor = const Color(_defaultColorValue);
+  Color _cautionColor = const Color(_defaultCautionColorValue);
 
   @override
   Widget build(BuildContext context) {
@@ -94,9 +100,9 @@ class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
       ),
       child: Padding(
         padding: const EdgeInsets.all(2.0),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Wrap(
           spacing: 4,
+          runSpacing: 4,
           children: [
             _kindButton(
               _CustomShapeKind.circle,
@@ -112,6 +118,11 @@ class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
               _CustomShapeKind.zone,
               LucideIcons.squareDashed,
               context.l10n.shapeToolsZone,
+            ),
+            _kindButton(
+              _CustomShapeKind.caution,
+              LucideIcons.triangleAlert,
+              'Caution',
             ),
           ],
         ),
@@ -151,17 +162,32 @@ class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_shape == _CustomShapeKind.circle) ...[
-          Text(l10n.shapeToolsDiameterLabel),
+        if (_shape == _CustomShapeKind.circle ||
+            _shape == _CustomShapeKind.caution) ...[
+          Text(
+            _shape == _CustomShapeKind.caution
+                ? 'Size'
+                : l10n.shapeToolsDiameterLabel,
+          ),
           const SizedBox(height: 4),
           SizedBox(
             height: 40,
             child: NumericDragInput(
-              value: _diameterMeters,
-              onChanged: (v) => setState(() => _diameterMeters = v),
+              value: _shape == _CustomShapeKind.caution
+                  ? _cautionSizeMeters
+                  : _diameterMeters,
+              onChanged: (v) => setState(() {
+                if (_shape == _CustomShapeKind.caution) {
+                  _cautionSizeMeters = v;
+                } else {
+                  _diameterMeters = v;
+                }
+              }),
               min: 1.0,
               max: CustomCircleUtility.maxDiameterMeters,
-              label: l10n.shapeToolsDiameterShortLabel,
+              label: _shape == _CustomShapeKind.caution
+                  ? 'S'
+                  : l10n.shapeToolsDiameterShortLabel,
               hintText: l10n.shapeToolsDiameterHint,
               suffix: 'm',
             ),
@@ -209,10 +235,19 @@ class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
         SizedBox(
           height: 40,
           child: NumericDragInput(
-            value: _opacityPercent.toDouble(),
-            onChanged: (v) => setState(() => _opacityPercent = v.round()),
+            value: (_shape == _CustomShapeKind.caution
+                    ? _cautionOpacityPercent
+                    : _opacityPercent)
+                .toDouble(),
+            onChanged: (v) => setState(() {
+              if (_shape == _CustomShapeKind.caution) {
+                _cautionOpacityPercent = v.round();
+              } else {
+                _opacityPercent = v.round();
+              }
+            }),
             min: 5,
-            max: 80,
+            max: _shape == _CustomShapeKind.caution ? 100 : 80,
             leading: Icon(LucideIcons.droplet,
                 size: 16, color: Settings.tacticalVioletTheme.mutedForeground),
             hintText: l10n.shapeToolsOpacityHint,
@@ -256,6 +291,7 @@ class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
                 _CustomShapeKind.rectangle =>
                   l10n.shapeToolsPlaceRectangleButton,
                 _CustomShapeKind.zone => l10n.shapeToolsPlaceZoneButton,
+                _CustomShapeKind.caution => 'Place Caution',
               }),
             ),
           ),
@@ -265,22 +301,33 @@ class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
   }
 
   Widget _buildColorPicker() {
+    final activeColor =
+        _shape == _CustomShapeKind.caution ? _cautionColor : _selectedColor;
     return ColorLibrary(
-      selectedColorValue: _selectedColor.toARGB32(),
+      selectedColorValue: activeColor.toARGB32(),
       onSelected: (colorValue) {
         if (colorValue == null) return;
-        setState(() => _selectedColor = Color(colorValue));
+        setState(() {
+          if (_shape == _CustomShapeKind.caution) {
+            _cautionColor = Color(colorValue);
+          } else {
+            _selectedColor = Color(colorValue);
+          }
+        });
       },
     );
   }
 
   CustomShapeToolData _buildToolData(double mapScale) {
-    if (_shape == _CustomShapeKind.circle) {
+    if (_shape == _CustomShapeKind.circle ||
+        _shape == _CustomShapeKind.caution) {
+      final isCaution = _shape == _CustomShapeKind.caution;
       return CustomShapeToolData.circle(
-        diameterMeters: _diameterMeters,
+        diameterMeters: isCaution ? _cautionSizeMeters : _diameterMeters,
         mapScale: mapScale,
-        colorValue: _selectedColor.toARGB32(),
-        opacityPercent: _opacityPercent,
+        colorValue: (isCaution ? _cautionColor : _selectedColor).toARGB32(),
+        opacityPercent: isCaution ? _cautionOpacityPercent : _opacityPercent,
+        isZone: isCaution,
       );
     }
     return CustomShapeToolData.rectangle(
@@ -310,6 +357,7 @@ class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
             customDiameter: toolData.diameterMeters,
             customColorValue: toolData.colorValue,
             customOpacityPercent: toolData.opacityPercent,
+            isZone: toolData.isZone,
           )
         : PlacedUtility(
             position: centeredTopLeft,
@@ -325,13 +373,16 @@ class _CustomShapeToolsState extends ConsumerState<CustomShapeTools> {
   }
 
   Widget _buildPreview(double mapScale) {
-    if (_shape == _CustomShapeKind.circle) {
+    if (_shape == _CustomShapeKind.circle ||
+        _shape == _CustomShapeKind.caution) {
+      final isCaution = _shape == _CustomShapeKind.caution;
       return CustomCircleUtilityWidget(
         id: null,
-        diameterMeters: _diameterMeters,
-        colorValue: _selectedColor.toARGB32(),
-        opacityPercent: _opacityPercent,
+        diameterMeters: isCaution ? _cautionSizeMeters : _diameterMeters,
+        colorValue: (isCaution ? _cautionColor : _selectedColor).toARGB32(),
+        opacityPercent: isCaution ? _cautionOpacityPercent : _opacityPercent,
         mapScale: mapScale,
+        isCaution: isCaution,
       );
     }
     return CustomRectangleUtilityWidget(

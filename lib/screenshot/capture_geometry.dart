@@ -14,7 +14,8 @@ bool pageNeedsCaptureGeometry(StrategyPage page) =>
     page.agentData.any((agent) => agent is PlacedViewConeAgent) ||
     page.utilityData.any((utility) => UtilityData.isViewCone(utility.type)) ||
     // A zone is cut to the map's floor, which comes from the same model.
-    page.utilityData.any((utility) => utility.isZone) ||
+    page.utilityData.any(
+        (utility) => utility.type == UtilityType.customRectangle && utility.isZone) ||
     page.abilityData.any((ability) =>
         ability.visualState.showVisionCone &&
         AbilityVisionConeSpec.forAbility(ability.data) != null);

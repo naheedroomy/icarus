@@ -21,6 +21,7 @@ class CustomCircleUtilityWidget extends ConsumerWidget {
     this.showCenterMarker = true,
     this.centerMarkerVisible = true,
     this.outlinesCircle = true,
+    this.isCaution = false,
   });
 
   final String? id;
@@ -29,6 +30,7 @@ class CustomCircleUtilityWidget extends ConsumerWidget {
   final int? opacityPercent;
   final double? mapScale;
   final bool showCenterMarker;
+  final bool isCaution;
 
   /// When false the center marker fades out but keeps its hit area, so the
   /// shape can still be grabbed the moment hover reveals it.
@@ -72,16 +74,27 @@ class CustomCircleUtilityWidget extends ConsumerWidget {
     final scaledMaxDiameter = coord.scale(maxDiameterInVirtual);
     final markerSize = coord.scale(Settings.shapeCenterMarkerSize);
 
+    final effectiveCaution = isCaution || (utility?.isZone ?? false);
     final circle = SizedBox(
       width: scaledDiameter,
       height: scaledDiameter,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color.withValues(alpha: fillOpacity),
-          border: Border.all(color: color, width: coord.scale(2)),
-        ),
-      ),
+      child: effectiveCaution
+          ? Opacity(
+              opacity: fillOpacity,
+              child: Image.asset(
+                'assets/caution.png',
+                fit: BoxFit.contain,
+                color: color,
+                colorBlendMode: BlendMode.srcIn,
+              ),
+            )
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color.withValues(alpha: fillOpacity),
+                border: Border.all(color: color, width: coord.scale(2)),
+              ),
+            ),
     );
 
     return SizedBox(

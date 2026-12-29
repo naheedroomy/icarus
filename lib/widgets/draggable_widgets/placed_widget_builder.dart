@@ -349,7 +349,8 @@ class _PlacedWidgetBuilderState extends ConsumerState<PlacedWidgetBuilder> {
               final customData = details.data as CustomShapeToolData;
               final targetAgent = _hoveredAgentAttachmentTarget();
               if (targetAgent != null &&
-                  customData.type == UtilityType.customCircle) {
+                  customData.type == UtilityType.customCircle &&
+                  !customData.isZone) {
                 _convertToolbarCircleToComposite(
                   targetAgent: targetAgent,
                   toolData: customData,
@@ -364,6 +365,7 @@ class _PlacedWidgetBuilderState extends ConsumerState<PlacedWidgetBuilder> {
                             customDiameter: customData.diameterMeters,
                             customColorValue: customData.colorValue,
                             customOpacityPercent: customData.opacityPercent,
+                            isZone: customData.isZone,
                           )
                         : PlacedUtility(
                             id: uuid.v4(),

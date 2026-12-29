@@ -961,6 +961,17 @@ class PlacedWidgetPreview {
           visionElevation: w.visionElevation,
         );
       }
+      if (w.type == UtilityType.customCircle && w.isZone) {
+        return CustomCircleUtilityWidget(
+          id: w.id,
+          mapScale: mapScale,
+          diameterMeters: customDiameter ?? w.customDiameter,
+          colorValue: w.customColorValue,
+          opacityPercent: w.customOpacityPercent,
+          showCenterMarker: false,
+          isCaution: true,
+        );
+      }
       if (w.type == UtilityType.customRectangle) {
         return CustomRectangleUtilityWidget(
           id: w.id,

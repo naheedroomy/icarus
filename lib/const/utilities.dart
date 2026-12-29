@@ -211,6 +211,7 @@ class CustomShapeToolData implements DraggableData {
     required double mapScale,
     required int colorValue,
     required int opacityPercent,
+    bool isZone = false,
   }) {
     final maxDiameter = CustomCircleUtility.maxDiameterInVirtual(mapScale);
     return CustomShapeToolData(
@@ -221,6 +222,7 @@ class CustomShapeToolData implements DraggableData {
       rectLengthMeters: 0,
       colorValue: colorValue,
       opacityPercent: opacityPercent,
+      isZone: isZone,
     );
   }
 

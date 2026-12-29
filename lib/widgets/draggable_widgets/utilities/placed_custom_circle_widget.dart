@@ -140,6 +140,7 @@ class _PlacedCustomCircleWidgetState
       mapScale: mapScale,
       showCenterMarker: !isScreenshot,
       centerMarkerVisible: showIndicators,
+      isCaution: utilityRef.isZone,
     );
 
     return SizedBox(
@@ -166,6 +167,7 @@ class _PlacedCustomCircleWidgetState
                   colorValue: utilityRef.customColorValue,
                   opacityPercent: utilityRef.customOpacityPercent,
                   mapScale: mapScale,
+                  isCaution: utilityRef.isZone,
                 ),
               ),
             ),
