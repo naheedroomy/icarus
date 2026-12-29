@@ -174,28 +174,22 @@ class CustomSquareWidget extends ConsumerWidget {
             child: Transform.rotate(
               angle: -(rotation ?? 0),
               alignment: Alignment.center,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Opacity(
-                    opacity: (isWall && supportsInactiveState && !showRangeFill)
-                        ? 0.55
-                        : 1.0,
-                    child: (isWall && supportsInactiveState && !showRangeFill)
-                        ? ColorFiltered(
-                            colorFilter: inactiveIconGrayscaleFilter,
-                            child: AbilityWidget(
-                              forcedAbilitySize: forcedAbilitySize,
-                              landingId: landingId,
-                              iconPath: iconPath,
-                              id: id,
-                              isAlly: isAlly,
-                              watchMouse: watchMouse,
-                              contextMenuItems: contextMenuItems,
-                            ),
-                          )
-                        : AbilityWidget(
+              child: GestureDetector(
+                onDoubleTap: (watchMouse && isWall && supportsInactiveState)
+                    ? () => toggleAbilityActiveState(
+                          ref,
+                          id: id,
+                          landingId: landingId,
+                        )
+                    : null,
+                child: Opacity(
+                  opacity: (isWall && supportsInactiveState && !showRangeFill)
+                      ? 0.55
+                      : 1.0,
+                  child: (isWall && supportsInactiveState && !showRangeFill)
+                      ? ColorFiltered(
+                          colorFilter: inactiveIconGrayscaleFilter,
+                          child: AbilityWidget(
                             forcedAbilitySize: forcedAbilitySize,
                             landingId: landingId,
                             iconPath: iconPath,
@@ -204,18 +198,17 @@ class CustomSquareWidget extends ConsumerWidget {
                             watchMouse: watchMouse,
                             contextMenuItems: contextMenuItems,
                           ),
-                  ),
-                  if (isWall && supportsInactiveState)
-                    Positioned(
-                      top: scaledAbilitySize + coordinateSystem.scale(3),
-                      child: AbilityStatePill(
-                        label: showRangeFill ? 'WALL UP' : 'WALL DOWN',
-                        isUp: showRangeFill,
-                        accentColor: color,
-                        fontSize: coordinateSystem.scale(7.5).clamp(6.5, 11.0),
-                      ),
-                    ),
-                ],
+                        )
+                      : AbilityWidget(
+                          forcedAbilitySize: forcedAbilitySize,
+                          landingId: landingId,
+                          iconPath: iconPath,
+                          id: id,
+                          isAlly: isAlly,
+                          watchMouse: watchMouse,
+                          contextMenuItems: contextMenuItems,
+                        ),
+                ),
               ),
             ),
           ),

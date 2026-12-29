@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icarus/const/line_provider.dart';
+import 'package:icarus/const/placed_classes.dart';
+import 'package:icarus/providers/ability_provider.dart';
 
 const abilityStateTransitionDuration = Duration(milliseconds: 180);
 
@@ -14,55 +18,32 @@ const ColorFilter inactiveIconGrayscaleFilter = ColorFilter.matrix(<double>[
   0, 0, 0, 1, 0,
 ]);
 
-/// Compact upright uppercase status pill (`WALL UP` / `WALL DOWN`, `ORB UP` /
-/// `ORB DOWN`) tucked beneath the centered icon for toggleable abilities.
-class AbilityStatePill extends StatelessWidget {
-  const AbilityStatePill({
-    super.key,
-    required this.label,
-    required this.isUp,
-    required this.accentColor,
-    this.fontSize = 8,
-  });
-
-  final String label;
-  final bool isUp;
-  final Color accentColor;
-  final double fontSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final borderColor = isUp
-        ? accentColor.withAlpha(200)
-        : Colors.white.withAlpha(75);
-    final textColor = isUp ? accentColor : Colors.white.withAlpha(170);
-    return IgnorePointer(
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: fontSize * 0.55,
-          vertical: fontSize * 0.2,
-        ),
-        decoration: BoxDecoration(
-          color: const Color(0xCC09090B),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: borderColor, width: 0.8),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          style: TextStyle(
-            color: textColor,
-            fontSize: fontSize,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-            height: 1.1,
-            decoration: TextDecoration.none,
-          ),
-        ),
-      ),
-    );
+/// Toggles active/inactive (`showRangeFill`) for a placed ability or lineup
+/// landing that supports an inactive state (e.g. Viper wall & Poison Cloud).
+void toggleAbilityActiveState(
+  WidgetRef ref, {
+  String? id,
+  String? landingId,
+}) {
+  if (landingId != null) {
+    final landing = ref.read(lineUpProvider).landingById(landingId);
+    if (landing == null) return;
+    final current = landing.ability.visualState;
+    ref.read(lineUpProvider.notifier).updateLandingAbilityVisualState(
+          landingId: landingId,
+          visualState: current.copyWith(showRangeFill: !current.showRangeFill),
+        );
+    return;
   }
+  if (id == null || id.isEmpty) return;
+  final abilities = ref.read(abilityProvider);
+  final index = PlacedWidget.getIndexByID(id, abilities);
+  if (index < 0) return;
+  final current = abilities[index].visualState;
+  ref.read(abilityProvider.notifier).updateVisualState(
+        index,
+        current.copyWith(showRangeFill: !current.showRangeFill),
+      );
 }
 
 class InactiveCircleAbilityTrace extends StatelessWidget {

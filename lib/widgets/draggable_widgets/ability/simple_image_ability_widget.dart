@@ -106,21 +106,6 @@ class SimpleImageAbilityWidget extends ConsumerWidget {
               ),
             ),
           ),
-          if (supportsInactiveState)
-            Center(
-              child: Transform.translate(
-                offset: Offset(0, coordinateSystem.scale(11)),
-                child: Transform.rotate(
-                  angle: -angle,
-                  child: AbilityStatePill(
-                    label: isActive ? 'ORB UP' : 'ORB DOWN',
-                    isUp: isActive,
-                    accentColor: inactiveTraceColor!,
-                    fontSize: coordinateSystem.scale(7.5).clamp(6.5, 11.0),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -131,12 +116,17 @@ class SimpleImageAbilityWidget extends ConsumerWidget {
       return content;
     }
 
-    return MouseWatch(
-      lineUpLandingId: landingId,
-      cursor: SystemMouseCursors.click,
-      deleteTarget: deleteTarget,
-      contextMenuItems: contextMenuItems,
-      child: content,
+    return GestureDetector(
+      onDoubleTap: supportsInactiveState
+          ? () => toggleAbilityActiveState(ref, id: id, landingId: landingId)
+          : null,
+      child: MouseWatch(
+        lineUpLandingId: landingId,
+        cursor: SystemMouseCursors.click,
+        deleteTarget: deleteTarget,
+        contextMenuItems: contextMenuItems,
+        child: content,
+      ),
     );
   }
 }
