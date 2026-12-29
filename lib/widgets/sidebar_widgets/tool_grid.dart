@@ -5,12 +5,14 @@ import 'package:icarus/widgets/asset_svg.dart';
 import 'package:icarus/const/coordinate_system.dart';
 import 'package:icarus/const/custom_icons.dart';
 import 'package:icarus/const/default_placement.dart';
+import 'package:icarus/const/maps.dart';
 import 'package:icarus/const/placed_classes.dart';
 import 'package:icarus/const/settings.dart';
 import 'package:icarus/const/shortcut_info.dart';
 import 'package:icarus/const/utilities.dart';
 import 'package:icarus/l10n/l10n.dart';
 import 'package:icarus/providers/image_provider.dart';
+import 'package:icarus/providers/map_provider.dart';
 import 'package:icarus/providers/strategy_provider.dart';
 import 'package:icarus/providers/interaction_state_provider.dart';
 import 'package:icarus/providers/user_preferences_provider.dart';
@@ -19,6 +21,7 @@ import 'package:icarus/providers/placement_center_provider.dart';
 import 'package:icarus/providers/screen_zoom_provider.dart';
 import 'package:icarus/providers/utility_provider.dart';
 import 'package:icarus/widgets/dialogs/upload_image_dialog.dart';
+import 'package:icarus/widgets/draggable_widgets/utilities/custom_circle_utility_widget.dart';
 import 'package:icarus/widgets/draggable_widgets/zoom_transform.dart';
 import 'package:icarus/widgets/selectable_icon_button.dart';
 import 'package:icarus/widgets/sidebar_widgets/agent_role_icon_tools.dart';
@@ -367,6 +370,90 @@ class ToolGrid extends ConsumerWidget {
                     ),
                   ),
                 ),
+              ),
+              Builder(
+                builder: (context) {
+                  const defaultCautionDiameter = 5.0;
+                  final currentMap = ref.watch(
+                    mapProvider.select((state) => state.currentMap),
+                  );
+                  final mapScale = Maps.mapScale[currentMap] ?? 1.0;
+                  final cautionData = CustomShapeToolData.circle(
+                    diameterMeters: defaultCautionDiameter,
+                    mapScale: mapScale,
+                    colorValue: 0xFFEF4444,
+                    opacityPercent: 100,
+                    isZone: true,
+                  );
+                  return ShadTooltip(
+                    builder: (context) => const Text('Caution'),
+                    child: Draggable<CustomShapeToolData>(
+                      data: cautionData,
+                      dragAnchorStrategy: (draggable, context, position) {
+                        final data = draggable.data as CustomShapeToolData;
+                        return data.getScaledCenterPoint(
+                          scaleFactor: CoordinateSystem.instance.scaleFactor,
+                          screenZoom: ref.read(screenZoomProvider),
+                        );
+                      },
+                      onDragStarted: () {
+                        if (ref.read(interactionStateProvider) ==
+                                InteractionState.drawing ||
+                            ref.read(interactionStateProvider) ==
+                                InteractionState.erasing) {
+                          ref
+                              .read(interactionStateProvider.notifier)
+                              .update(InteractionState.navigation);
+                        }
+                      },
+                      feedback: Opacity(
+                        opacity: Settings.feedbackOpacity,
+                        child: ZoomTransform(
+                          child: CustomCircleUtilityWidget(
+                            id: null,
+                            diameterMeters: defaultCautionDiameter,
+                            colorValue: 0xFFEF4444,
+                            opacityPercent: 100,
+                            mapScale: mapScale,
+                            showCenterMarker: false,
+                            isCaution: true,
+                          ),
+                        ),
+                      ),
+                      child: ShadIconButton.secondary(
+                        onPressed: () {
+                          ref
+                              .read(interactionStateProvider.notifier)
+                              .update(InteractionState.navigation);
+                          const uuid = Uuid();
+                          final placementCenter =
+                              ref.read(placementCenterProvider);
+                          final centeredTopLeft =
+                              DefaultPlacement.topLeftFromVirtualAnchor(
+                            viewportCenter: placementCenter,
+                            anchorVirtual: cautionData.centerPoint,
+                          );
+                          ref.read(utilityProvider.notifier).addUtility(
+                                PlacedUtility(
+                                  position: centeredTopLeft,
+                                  id: uuid.v4(),
+                                  type: UtilityType.customCircle,
+                                  customDiameter: defaultCautionDiameter,
+                                  customColorValue: 0xFFEF4444,
+                                  customOpacityPercent: 100,
+                                  isZone: true,
+                                ),
+                              );
+                        },
+                        icon: Image.asset(
+                          'assets/caution.png',
+                          width: 20,
+                          height: 20,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),

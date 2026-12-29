@@ -79,14 +79,9 @@ class CustomCircleUtilityWidget extends ConsumerWidget {
       width: scaledDiameter,
       height: scaledDiameter,
       child: effectiveCaution
-          ? Opacity(
-              opacity: fillOpacity,
-              child: Image.asset(
-                'assets/caution.png',
-                fit: BoxFit.contain,
-                color: color,
-                colorBlendMode: BlendMode.srcIn,
-              ),
+          ? Image.asset(
+              'assets/caution.png',
+              fit: BoxFit.contain,
             )
           : DecoratedBox(
               decoration: BoxDecoration(
