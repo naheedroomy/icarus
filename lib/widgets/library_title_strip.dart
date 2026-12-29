@@ -159,7 +159,7 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
               selected: false,
               onTap: () => launchUrl(
                 _externalReplaysUri,
-                webOnlyWindowName: '_self',
+                webOnlyWindowName: '_blank',
               ),
             ),
             const SizedBox(width: _tabGap),
