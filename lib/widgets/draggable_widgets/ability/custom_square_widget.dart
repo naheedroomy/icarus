@@ -27,6 +27,7 @@ class CustomSquareWidget extends ConsumerWidget {
     required this.hasSideBorders,
     required this.isWall,
     required this.isTransparent,
+    this.fillAlpha,
     this.supportsInactiveState = false,
     this.visualState,
     this.watchMouse = true,
@@ -46,6 +47,7 @@ class CustomSquareWidget extends ConsumerWidget {
   final bool hasSideBorders;
   final bool isWall;
   final bool isTransparent;
+  final int? fillAlpha;
   final bool supportsInactiveState;
   final AbilityVisualState? visualState;
   final bool watchMouse;
@@ -117,6 +119,7 @@ class CustomSquareWidget extends ConsumerWidget {
                         hasTop: hasTopborder,
                         hasSide: hasSideBorders,
                         isTransparent: isTransparent,
+                        fillAlpha: fillAlpha,
                       ),
                     ),
                   ),

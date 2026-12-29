@@ -9,6 +9,7 @@ class CustomBorderContainer extends StatelessWidget {
     required this.hasTop,
     required this.hasSide,
     required this.isTransparent,
+    this.fillAlpha,
   });
 
   final Color color;
@@ -17,6 +18,7 @@ class CustomBorderContainer extends StatelessWidget {
   final bool hasTop;
   final bool hasSide;
   final bool isTransparent;
+  final int? fillAlpha;
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -26,7 +28,7 @@ class CustomBorderContainer extends StatelessWidget {
         children: [
           Positioned.fill(
             child: ColoredBox(
-              color: color.withAlpha(isTransparent ? 0 : 100),
+              color: color.withAlpha(isTransparent ? 0 : (fillAlpha ?? 100)),
             ),
           ),
 

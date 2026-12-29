@@ -259,6 +259,7 @@ class SquareAbility extends Ability {
   final bool hasSideBorders;
   final bool isTransparent;
   final bool supportsInactiveState;
+  final int? fillAlpha;
 
   SquareAbility({
     required this.width,
@@ -271,6 +272,7 @@ class SquareAbility extends Ability {
     this.hasSideBorders = false,
     this.isTransparent = false,
     this.supportsInactiveState = false,
+    this.fillAlpha,
     double? minHeight,
   }) : assert(
           !supportsInactiveState || isWall,

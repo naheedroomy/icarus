@@ -124,6 +124,7 @@ extension AbilityWidgetCreation on Ability {
             hasSideBorders: ability.hasSideBorders,
             isWall: ability.isWall,
             isTransparent: ability.isTransparent,
+            fillAlpha: ability.fillAlpha,
             supportsInactiveState: ability.supportsInactiveState,
             visualState: visualState,
             watchMouse: watchMouse,
