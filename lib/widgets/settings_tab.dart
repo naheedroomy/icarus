@@ -436,7 +436,7 @@ class _StrategySettingsSections extends ConsumerWidget {
                     max: 100,
                     divisions: 18,
                     accentColor: Settings.accentInk,
-                    valueLabel: '${areaOpacityPercent.round()}%',
+                    valueLabel: (v) => '${v.round()}%',
                     onChanged: (value) {
                       ref
                           .read(areaAbilityOpacityProvider.notifier)
