@@ -21,7 +21,6 @@ import 'package:icarus/widgets/dialogs/share_links_dialog.dart';
 import 'package:icarus/widgets/replay/replay_library_content.dart';
 import 'package:icarus/widgets/settings_tab.dart';
 import 'package:icarus/widgets/strip_status_icons.dart';
-import 'package:icarus/widgets/web_beta_tag.dart';
 import 'package:icarus/widgets/window_chrome.dart';
 import 'package:icarus/widgets/context_menu_region.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -118,7 +117,6 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
     if (FormFactor.of(context) == FormFactor.phone) return _buildPhone(context);
     final tab = ref.watch(libraryTabProvider);
     final cloudBrowsable = ref.watch(isCloudLibraryBrowsableProvider);
-    final isWebBeta = ref.watch(platformPolicyProvider).isWebBeta;
     // Nothing to search, sort, or create until the cloud library opens.
     final waitsForCloud = ref.watch(libraryWaitsForCloudProvider);
     final navigation = ref.read(libraryNavigationProvider);
@@ -173,19 +171,6 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
             dimmed: !cloudBrowsable,
             onTap: _showSharedTab,
           ),
-          const SizedBox(width: _tabGap),
-          _TabButton(
-            key: const ValueKey('library-tab-community'),
-            icon: LucideIcons.globe,
-            label: l10n.libraryTabCommunity,
-            semanticsLabel: l10n.libraryTabCommunitySemantics,
-            selected: tab == LibraryTab.community,
-            onTap: navigation.showCommunity,
-          ),
-          if (isWebBeta) ...[
-            const SizedBox(width: 8),
-            const WebBetaTag(),
-          ],
           const Expanded(
             child: WindowDragArea(
               key: ValueKey('library-window-drag-area'),
@@ -266,7 +251,6 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
     final navigation = ref.read(libraryNavigationProvider);
     final cloudBrowsable = ref.watch(isCloudLibraryBrowsableProvider);
     final waitsForCloud = ref.watch(libraryWaitsForCloudProvider);
-    final isWebBeta = ref.watch(platformPolicyProvider).isWebBeta;
     final canSearch = tab != LibraryTab.replays &&
         tab != LibraryTab.community &&
         !waitsForCloud;
@@ -300,17 +284,6 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
         const SizedBox(width: _tabGap),
         Expanded(
           child: _TabButton(
-            key: const ValueKey('library-tab-community'),
-            label: l10n.libraryTabCommunity,
-            semanticsLabel: l10n.libraryTabCommunitySemantics,
-            selected: tab == LibraryTab.community,
-            height: _phoneControlHeight,
-            onTap: navigation.showCommunity,
-          ),
-        ),
-        const SizedBox(width: _tabGap),
-        Expanded(
-          child: _TabButton(
             key: const ValueKey('library-tab-replays-external'),
             label: l10n.libraryTabReplays,
             semanticsLabel: l10n.libraryTabReplays,
@@ -325,18 +298,14 @@ class _LibraryTitleStripState extends ConsumerState<LibraryTitleStrip> {
       ],
     );
 
-    final brand = Row(
+    final brand = const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const AssetSvg(
+        AssetSvg(
           'assets/brand/icarus-wordmark.svg',
           height: 14,
           semanticsLabel: 'Icarus',
         ),
-        if (isWebBeta) ...[
-          const SizedBox(width: 8),
-          const WebBetaTag(),
-        ],
       ],
     );
 
