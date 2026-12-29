@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icarus/const/coordinate_system.dart';
 import 'package:icarus/const/placed_classes.dart';
+import 'package:icarus/providers/area_ability_opacity_provider.dart';
 import 'package:icarus/providers/hovered_delete_target_provider.dart';
 import 'package:icarus/widgets/draggable_widgets/ability/inactive_ability_trace.dart';
 import 'package:icarus/widgets/mouse_watch.dart';
@@ -38,6 +39,7 @@ class SimpleImageAbilityWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rangeOpacity = AbilityRangeOpacity.of(context);
+    final smokeOpacity = ref.watch(smokeOpacityProvider);
     final coordinateSystem = CoordinateSystem.instance;
     final deleteTarget = landingId != null
         ? HoveredDeleteTarget.lineup(id: landingId!, ownerToken: Object())
@@ -56,7 +58,7 @@ class SimpleImageAbilityWidget extends ConsumerWidget {
         children: [
           AnimatedOpacity(
             key: const ValueKey('image-ability-active-layer'),
-            opacity: isActive ? rangeOpacity : 0,
+            opacity: isActive ? rangeOpacity * smokeOpacity : 0,
             duration: abilityStateTransitionDuration,
             curve: Settings.easeOut,
             child: Image.asset(imagePath),

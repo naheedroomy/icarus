@@ -445,6 +445,30 @@ class _StrategySettingsSections extends ConsumerWidget {
                   );
                 },
               ),
+              Builder(
+                builder: (context) {
+                  final smokeOpacityPercent =
+                      (ref.watch(smokeOpacityProvider) * 100).roundToDouble();
+                  return _SettingsSliderTile(
+                    icon: LucideIcons.cloud,
+                    iconColor: Settings.settingsAbilityAccent,
+                    title: 'Smoke Opacity',
+                    description:
+                        'Opacity for circular smokes (Omen, Clove, Brimstone, Astra, Viper, Harbor, Jett).',
+                    value: smokeOpacityPercent,
+                    min: 10,
+                    max: 100,
+                    divisions: 18,
+                    accentColor: Settings.accentInk,
+                    valueLabel: (v) => '${v.round()}%',
+                    onChanged: (value) {
+                      ref
+                          .read(smokeOpacityProvider.notifier)
+                          .setOpacity(value / 100);
+                    },
+                  );
+                },
+              ),
               _SettingsToggleTile(
                 icon: LucideIcons.contrast,
                 iconColor: Settings.settingsNeutralAccent,
