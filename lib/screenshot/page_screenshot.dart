@@ -239,7 +239,11 @@ Future<List<PublishedPageScreenshot>> captureStandaloneStrategyPages(
     onRendered: (_, page, png) {
       shots.add((
         pageId: page.id,
-        name: page.name,
+        name: shownPageName(
+          ref.read(l10nProvider),
+          name: page.name,
+          isAutoNamed: page.isAutoNamed == true,
+        ),
         sortIndex: page.sortIndex,
         png: png,
       ));
