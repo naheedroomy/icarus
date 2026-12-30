@@ -67,6 +67,29 @@ String? classifySideSubfolderName(String name) {
   return null;
 }
 
+/// Derives the Stratdeck / Discord category name from [folderName] and its
+/// optional [parentFolderName] (e.g. `Haven` -> `Jett Viper Sova Omen Killjoy`
+/// becomes `Haven - Jett Viper Sova Omen Killjoy`).
+String resolvePublishedFolderName({
+  required String folderName,
+  String? parentFolderName,
+}) {
+  final cleanName = folderName.trim();
+  final cleanParent = parentFolderName?.trim() ?? '';
+  if (cleanParent.isEmpty) return cleanName;
+  final lowerName = cleanName.toLowerCase();
+  final lowerParent = cleanParent.toLowerCase();
+  if (lowerName == lowerParent ||
+      lowerName.startsWith('$lowerParent ') ||
+      lowerName.startsWith('$lowerParent-') ||
+      lowerName.startsWith('$lowerParent:') ||
+      lowerName.startsWith('$lowerParent|') ||
+      lowerName.startsWith('$lowerParent/')) {
+    return cleanName;
+  }
+  return '$cleanParent - $cleanName';
+}
+
 class StratdeckPublishException implements Exception {
   const StratdeckPublishException(this.message);
   final String message;
@@ -270,9 +293,19 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     bool isCloud,
   })>[];
 
+  String? parentFolderName;
+
   if (store == LibraryWorkspace.cloud) {
     final repo = ref.read(convexStrategyRepositoryProvider);
     final allFolders = await repo.fetchFolders();
+    if (folder.parentID != null) {
+      for (final f in allFolders) {
+        if (f.folder.id == folder.parentID) {
+          parentFolderName = f.folder.name;
+          break;
+        }
+      }
+    }
     final sideSubfolders = [
       for (final f in allFolders)
         if (f.folder.parentID == folder.id)
@@ -333,6 +366,9 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     }
   } else {
     final local = ref.read(localLibraryViewProvider);
+    if (folder.parentID != null) {
+      parentFolderName = local.folder(folder.parentID!)?.name;
+    }
     final children = local.folderChildren(folder.id);
     final sideSubfolders = [
       for (final child in children)
@@ -384,6 +420,10 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     );
   }
 
+  final publishedFolderName = resolvePublishedFolderName(
+    folderName: folder.name,
+    parentFolderName: parentFolderName,
+  );
   final allStrategyIds = [for (final t in targets) t.strategyId];
 
   // Incremental delta check: only render & upload strategies whose revision, name, or side changed!
@@ -406,7 +446,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
   final hasRemovedStrategies = existingSync != null &&
       existingSync.strategies.keys.any((id) => !allStrategyIds.contains(id));
   final folderRenamed =
-      existingSync != null && existingSync.folderName != folder.name;
+      existingSync != null && existingSync.folderName != publishedFolderName;
 
   if (existingSync != null &&
       changedTargets.isEmpty &&
@@ -542,7 +582,7 @@ Future<StratdeckPublishResult> publishFolderToStratdeck(
     },
     body: jsonEncode({
       'folderId': folder.id,
-      'folderName': folder.name,
+      'folderName': publishedFolderName,
       'allStrategyIds': allStrategyIds,
       'strategies': payloadStrategies,
     }),

@@ -70,4 +70,29 @@ void main() {
       expect(classifySideSubfolderName('Random'), isNull);
     });
   });
+
+  group('resolvePublishedFolderName', () {
+    test('prefixes parent map folder name when not already present', () {
+      expect(
+        resolvePublishedFolderName(
+          folderName: 'Jett Viper Sova Omen Killjoy',
+          parentFolderName: 'Haven',
+        ),
+        'Haven - Jett Viper Sova Omen Killjoy',
+      );
+      expect(
+        resolvePublishedFolderName(
+          folderName: 'Haven - Jett Viper Sova Omen Killjoy',
+          parentFolderName: 'Haven',
+        ),
+        'Haven - Jett Viper Sova Omen Killjoy',
+      );
+      expect(
+        resolvePublishedFolderName(
+          folderName: 'Ascent - Jett Sova Omen Kayo Killjoy',
+        ),
+        'Ascent - Jett Sova Omen Kayo Killjoy',
+      );
+    });
+  });
 }
