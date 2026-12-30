@@ -259,33 +259,6 @@ class _StrategyQuickSwitcherState extends ConsumerState<StrategyQuickSwitcher> {
     return raw[0].toUpperCase() + raw.substring(1);
   }
 
-  String _attackLabel(LocalStrategySummary strategy) =>
-      switch (strategy.sides) {
-        LocalSides.attack => 'Attack',
-        LocalSides.defend => 'Defend',
-        LocalSides.mixed => 'Mixed',
-        LocalSides.unknown => 'Unknown',
-      };
-
-  String _attackLabelText(AppLocalizations l10n, String attackLabel) =>
-      switch (attackLabel) {
-        'Attack' => l10n.strategyTileSideAttack,
-        'Defend' => l10n.strategyTileSideDefend,
-        'Mixed' => l10n.strategyTileSideMixed,
-        _ => l10n.strategyTileSideUnknown,
-      };
-
-  Color _attackColor(String attackLabel) {
-    switch (attackLabel) {
-      case 'Attack':
-        return Colors.redAccent;
-      case 'Defend':
-        return Colors.lightBlueAccent;
-      default:
-        return Colors.orangeAccent;
-    }
-  }
-
   String _timeAgo(AppLocalizations l10n, DateTime date) {
     final difference = DateTime.now().difference(date);
     if (difference.inMinutes < 1) return l10n.strategyTileEditedJustNow;
@@ -401,7 +374,6 @@ class _StrategyQuickSwitcherState extends ConsumerState<StrategyQuickSwitcher> {
                                     const SizedBox(height: 2),
                                 itemBuilder: (context, index) {
                                   final strategy = recents[index];
-                                  final attackLabel = _attackLabel(strategy);
                                   final mapName =
                                       l10n.mapNameOf(_mapName(strategy));
                                   final thumbnail =
@@ -409,9 +381,6 @@ class _StrategyQuickSwitcherState extends ConsumerState<StrategyQuickSwitcher> {
                                   return _StrategyQuickSwitchItem(
                                     strategyName: strategy.name,
                                     mapName: mapName,
-                                    attackLabel:
-                                        _attackLabelText(l10n, attackLabel),
-                                    attackColor: _attackColor(attackLabel),
                                     lastEdited:
                                         _timeAgo(l10n, strategy.lastEdited),
                                     thumbnailPath: thumbnail,
@@ -590,8 +559,6 @@ class _StrategyQuickSwitchItem extends StatefulWidget {
   const _StrategyQuickSwitchItem({
     required this.strategyName,
     required this.mapName,
-    required this.attackLabel,
-    required this.attackColor,
     required this.lastEdited,
     required this.thumbnailPath,
     this.onTap,
@@ -599,8 +566,6 @@ class _StrategyQuickSwitchItem extends StatefulWidget {
 
   final String strategyName;
   final String mapName;
-  final String attackLabel;
-  final Color attackColor;
   final String lastEdited;
   final String thumbnailPath;
   final VoidCallback? onTap;
@@ -664,27 +629,13 @@ class _StrategyQuickSwitchItemState extends State<_StrategyQuickSwitchItem> {
             ),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.attackLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.2,
-                  color: widget.attackColor,
-                ),
-              ),
-              Text(
-                widget.lastEdited,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.2,
-                  color: theme.mutedForeground,
-                ),
-              ),
-            ],
+          Text(
+            widget.lastEdited,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.2,
+              color: theme.mutedForeground,
+            ),
           ),
         ],
       ),

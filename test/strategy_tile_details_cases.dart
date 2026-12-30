@@ -44,9 +44,10 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      expect(find.text('Attack'), findsNothing);
       expect(
         tester.getSize(find.text('Ascent')).height,
-        tester.getSize(find.text('Attack')).height,
+        tester.getSize(find.text(edited)).height,
       );
     });
   }

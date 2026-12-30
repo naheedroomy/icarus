@@ -213,46 +213,18 @@ class StrategyTileDetails extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          OverflowTooltipText(
+            data.name,
+            style: const TextStyle(fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 5),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 130),
-                            child: OverflowTooltipText(
-                              data.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w500),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    OverflowTooltipText(data.mapName),
-                  ],
-                ),
+                child: OverflowTooltipText(data.mapName),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    data.attackLabel,
-                    style: TextStyle(color: data.attackColor),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(data.lastEditedLabel, overflow: TextOverflow.ellipsis),
-                ],
-              ),
+              const SizedBox(width: 8),
+              Text(data.lastEditedLabel, overflow: TextOverflow.ellipsis),
             ],
           ),
           const SizedBox(height: 5),
