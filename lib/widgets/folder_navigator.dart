@@ -74,7 +74,7 @@ class _FolderNavigatorState extends ConsumerState<FolderNavigator> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       _followCloudAvailability(ref.read(isCloudWorkspaceAvailableProvider));
-      if (isStratdeckPublisherUser(ref.read(authProvider))) {
+      if (ref.read(authProvider).isAuthenticated) {
         unawaited(ref.read(stratdeckSyncProvider.notifier).refreshStatus());
       }
       _stratdeckSyncTimer = Timer.periodic(
@@ -192,7 +192,7 @@ class _FolderNavigatorState extends ConsumerState<FolderNavigator> {
       isCloudWorkspaceAvailableProvider,
       (_, available) {
         _followCloudAvailability(available);
-        if (available && isStratdeckPublisherUser(ref.read(authProvider))) {
+        if (available && ref.read(authProvider).isAuthenticated) {
           unawaited(ref.read(stratdeckSyncProvider.notifier).refreshStatus());
         }
       },

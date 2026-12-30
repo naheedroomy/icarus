@@ -712,18 +712,22 @@ class _FolderCardState extends ConsumerState<FolderCard>
           ),
         ],
         if (!widget.isDemo &&
-            isStratdeckPublisherUser(ref.watch(authProvider))) ...[
+            canPublishToExternalTarget(
+              ref.watch(authProvider),
+              ref.watch(stratdeckSyncProvider),
+            )) ...[
           Builder(
             builder: (context) {
               final syncState = ref.watch(stratdeckSyncProvider);
+              final target = syncState.targetLabel;
               final isSyncing = syncState.syncingFolderIds.contains(_folder.id);
               final synced = syncState.folders[_folder.id];
               if (isSyncing) {
-                return const Padding(
-                  padding: EdgeInsets.only(left: 6),
+                return Padding(
+                  padding: const EdgeInsets.only(left: 6),
                   child: Tooltip(
-                    message: 'Syncing to Stratdeck…',
-                    child: SizedBox.square(
+                    message: 'Syncing to $target…',
+                    child: const SizedBox.square(
                       dimension: 12,
                       child: LoadingSpinner(strokeWidth: 1.5),
                     ),
@@ -734,7 +738,9 @@ class _FolderCardState extends ConsumerState<FolderCard>
                 return Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: Tooltip(
-                    message: 'Synced to Stratdeck (${synced.visibility})',
+                    message: syncState.isDiscordOnly
+                        ? 'Synced to Discord'
+                        : 'Synced to Stratdeck (${synced.visibility})',
                     child: const Icon(
                       LucideIcons.cloudCheck,
                       size: 14,
@@ -940,7 +946,11 @@ class _FolderCardState extends ConsumerState<FolderCard>
             ref.read(moveToCloudProvider.notifier).moveFolder(id);
           },
         ),
-      if (!widget.isDemo && isStratdeckPublisherUser(ref.watch(authProvider)))
+      if (!widget.isDemo &&
+          canPublishToExternalTarget(
+            ref.watch(authProvider),
+            ref.watch(stratdeckSyncProvider),
+          ))
         ShadContextMenuItem(
           key: const ValueKey('folder-card-publish-stratdeck'),
           leading: Icon(
@@ -950,8 +960,8 @@ class _FolderCardState extends ConsumerState<FolderCard>
           ),
           child: Text(
             ref.watch(stratdeckSyncProvider).folders.containsKey(_folder.id)
-                ? 'Sync to Stratdeck'
-                : 'Publish to Stratdeck',
+                ? 'Sync to ${ref.watch(stratdeckSyncProvider).targetLabel}'
+                : 'Publish to ${ref.watch(stratdeckSyncProvider).targetLabel}',
           ),
           onPressed: () {
             _closeMenus();
